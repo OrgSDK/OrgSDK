@@ -61,7 +61,19 @@ export function ActionChecks({
   onDirtyChange: (isDirty: boolean) => void;
 }): ReactNode {
   const [cases, setCases] = useState(
-    '[\n  {"name":"example", "inputs":{}, "expected":null, "mocks":[], "forbidden_calls":[]}\n]',
+    JSON.stringify(
+      [
+        {
+          name: "Greet the team",
+          inputs: { name: "team" },
+          expected: "Hello, team!",
+          mocks: [],
+          forbidden_calls: [],
+        },
+      ],
+      null,
+      2,
+    ),
   );
   const [savedCases, setSavedCases] = useState("");
   const [revision, setRevision] = useState<number>();
@@ -167,8 +179,10 @@ export function ActionChecks({
               : `Test suite revision ${String(revision)}`}
           </h4>
           <p className="small">
-            Mocked tests run in isolation without network, project files or live
-            credentials. Mocks declare expected calls; unexpected calls fail.
+            Adapt the example to your action. Set <code>inputs</code> to what
+            you want to try and <code>expected</code> to the result your action
+            should return. Tests use the tool responses you supply in{" "}
+            <code>mocks</code>. Unexpected calls fail.
           </p>
           <label>
             Test cases (JSON)

@@ -11,8 +11,11 @@ Project administrators can add HTTP(S) MCP servers under **Plugins → Connect M
 5. Discover the project SDK through the existing inbound MCP endpoint or the code editor, then call the namespace from code or a saved action:
 
 ```ts
+// Replace "example" with a phrase from a record you want to find.
 const result = await customerTools.searchRecords({ query: "example" });
-return result; // MCP result envelope: content blocks and structuredContent
+
+// Show the reply from the records service in the run result.
+return result;
 ```
 
 The connection name becomes the ordinary camelCase plugin namespace. Tool names receive stable camelCase aliases. Collisions and unsafe JavaScript property names get deterministic suffixes; the original name stays in SDK metadata as `remote_name`. Input and output JSON Schemas are preserved. Editor and semantic-validation types come from those schemas; unsupported constructs produce `unknown` rather than executable remote declarations.

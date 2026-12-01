@@ -3,7 +3,10 @@
 Use Linux, Node.js 22.22+ with npm, and Bun 1.4. The native SQLite dependency also needs Python 3 and a C++ build toolchain (Debian/Ubuntu: `python3 build-essential`). Run these from the platform repository:
 
 ```sh
+# Install the tools used by the project.
 npm run setup
+
+# Start the local development server.
 npm run dev
 ```
 

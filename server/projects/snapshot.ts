@@ -186,8 +186,11 @@ export function projectSnapshot(
     ],
     notes:
       "Plugin metadata is pinned and read without executing plugin code. Missing metadata is unknown; do not infer signatures. Plugin functions are called through their namespace. Return explicitly. Files are UTF-8 text inside the project workspace and require a Linux executor. Table and document operations require explicit project resource grants; write grants include read access. Schema and grant management stay outside execution.",
-    example:
-      "const params = defineParams(z.object({ value: z.number() }));\nreturn params.value + 1;",
+    example: `// Give this action a number in the "value" input.
+const { value } = defineParams(z.object({ value: z.number() }));
+
+// An input of 4 returns 5.
+return value + 1;`,
   };
   const runAgent = restricted
     ? {
