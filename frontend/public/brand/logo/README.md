@@ -1,7 +1,7 @@
 # OrgSDK — Logo & Brand Assets
 
 The **Orbit-O** mark and lockups for OrgSDK (multi-agent sandbox orchestration).
-All assets are hand-authored SVG — infinitely scalable, editable, no raster.
+The source artwork is editable SVG. Ready-to-use PNG and ICO files are also available.
 
 ## Brand Palette
 
@@ -42,32 +42,20 @@ no separate outline/solid variant.
 | `favicon.svg` | The mark, transparent (browser tab). |
 | `app-icon.svg` | Mark on an indigo rounded tile (app stores, GitHub / social avatar). |
 | `og-image.svg` | 1200×630 social / OG card (lockup + tagline + URL on white). |
-| `preview.html` | View the canonical set on light + dark. |
 
 `primary-solid.svg` is kept as an alias of `primary.svg` for any existing
 references; prefer `primary.svg`.
 
-## Raster export
+## Ready-to-use images
 
-`render.ts` regenerates the raster the landing page (and other surfaces) consume
-straight from the canonical SVGs above, using `@resvg/resvg-js` with Inter loaded
-explicitly from `fonts/` (so the render is reproducible without system Inter).
-The favicon ICO is packed from 16/32/48 PNGs via ImageMagick `convert`.
+Choose the file for the surface where the logo will appear.
 
-```bash
-bun brand/logo/render.ts        # writes packages/landing/public/{192,512,apple-touch-icon}.png, favicon.ico, og-image.png
-```
-
-| Output | Source | Notes |
+| Surface | Image | Editable source |
 |---|---|---|
-| `192.png`, `512.png`, `apple-touch-icon.png` | `app-icon.svg` | Tiled mark — PWA + iOS home screens. |
-| `favicon.ico` (16/32/48) | `primary.svg` | Bare transparent mark, browser tab. Multi-size. |
-| `og-image.png` (1200×630) | `og-image.svg` | Social / OG card; lockup + tagline + URL on white. |
-
-The canonical raster in `raster/` (`banner-1500x500.png`, `profile-512.png`,
-`profile-1024.png`, `square-1080.png`) serves other surfaces (GitHub avatar,
-sponsor banners, app-store listings) and is **not** overwritten by `render.ts` —
-refresh those separately when the mark changes.
+| Home screen | [192 px](../../192.png), [512 px](../../512.png), [Apple touch icon](../../apple-touch-icon.png) | [App icon](app-icon.svg) |
+| Browser tab | [Favicon](../../favicon.ico) | [Primary mark](primary.svg) |
+| Social preview | [1200 × 630 card](../../og-image.png) | [Social card](og-image.svg) |
+| Profile or banner | [512 px profile](raster/profile-512.png), [1024 px profile](raster/profile-1024.png), [square](raster/square-1080.png), [banner](raster/banner-1500x500.png) | |
 
 `fonts/Inter-Regular.ttf` and `fonts/Inter-Bold.ttf` are the OFL-licensed Inter
 weights used by every wordmark-bearing SVG; keep them alongside the sources so
@@ -84,9 +72,7 @@ asset, kept for the rare genuinely-dark surface.
 ## Usage notes
 
 - Marks are transparent and adapt to any background.
-- Wordmarks use **Inter 700**. For print / favicon / app-store, convert text to
-  paths and export raster (PNG/ICO) — run `bun brand/logo/render.ts` (see
-  "Raster export" above).
+- Wordmarks use **Inter 700**. For print, convert the wordmark text to paths in your design tool.
 - Minimum clear space = the mark's height on all sides.
 - For single-color contexts (print, embroidery, watermark), set the ring's
   `stroke` and the node's `fill` to the same single value.
