@@ -4,16 +4,20 @@ An external MCP client can keep a TypeScript session on a project runner while i
 
 ## Connect the browser
 
-1. On Linux with Node.js 22.22.0 or newer, install the CLI and start its bundled local executor. Open [Studio](https://studio.orgsdk.ai), choose **Allow local connections**, create a workspace and select a project. A separately managed runner needs `@orgsdk/executor@1.1.0` for this release.
+1. On Linux with Node.js 22.22.0 or newer, install the CLI and start its bundled local executor. Open [Studio](https://studio.orgsdk.ai), choose **Allow local connections**, create a workspace and select a project. If you manage the runner separately, install the same released version of `@orgsdk/executor` as your CLI.
 
    ```sh
-   npm install -g @orgsdk/cli@1.1.0
+   # Install the current CLI and its local runner.
+   npm install -g @orgsdk/cli
+
+   # Keep the walkthrough files in a separate installation folder.
    orgsdk start --data "$PWD/.runtime/browser-lab"
    ```
 
 2. Start one Playwright MCP process for this project. The example uses Microsoft's 0.0.86 release and a dedicated local Chromium profile. Set `CHROME_BIN` to the full path to Chrome or Chromium.
 
    ```sh
+   # Start a browser for this walkthrough using its own profile.
    npx --yes --package=@playwright/mcp@0.0.86 playwright-mcp \
      --host 127.0.0.1 --port 8931 --headless \
      --executable-path "$CHROME_BIN" \
@@ -43,21 +47,27 @@ Call `open_session` with the project and a fresh `idempotency_key`. This and eac
 Send the following source in `execute_cell`, supplying the project, `session_id`, `generation`, `expected_sequence`, a client-generated UUID for `cell_id`, and an idempotency key. Use a page you control as `inputs.url`.
 
 ```ts
-const target = String(actionParams.url);
+// Use the address you supplied in the run inputs.
+const url = String(actionParams.url);
+
+// Keep this helper available for the next step in this session.
 const inspect = (code: string) => playwright.browserRunCodeUnsafe({ code });
-const first = await inspect(
-  `async page => {
-    await page.goto(${JSON.stringify(target)});
-    return await page.title();
-  }`
-);
-return first;
+
+// Open the page and show its title in the result.
+return await inspect(`async page => {
+  await page.goto(${JSON.stringify(url)});
+  return await page.title();
+}`);
 ```
 
 Inspect `output.result.cell.status`, `result`, `error` and `diagnostics`. A run can deliver feedback successfully even when the cell itself failed compilation. For the next cell, use the returned cell sequence and a new cell UUID. This example reuses both the existing TypeScript helper and the page opened above.
 
 ```ts
-return await inspect('async page => await page.getByRole("heading").first().innerText()');
+// Read the first heading on the page you just opened.
+return await inspect(`async page => {
+  const heading = page.getByRole("heading").first();
+  return await heading.innerText();
+}`);
 ```
 
 Cells provide project file functions and named tools from approved MCP connections and external plugins. Call a reviewed Playwright tool to work with the page. Browser objects stay in the Playwright process.
@@ -69,11 +79,18 @@ For retries, reuse the original cell ID, source, inputs and run idempotency key.
 Collect the steps you need in self-contained source. Replace the discovery URL and other task-specific literals with inputs. For example, this action opens its own destination and returns the Playwright tool response for the first heading.
 
 ```ts
+// Ask for a web address each time someone runs this saved action.
 const { url } = defineParams(z.object({ url: z.string().url() }));
+
+// Open that page and read the first heading.
 const code = `async page => {
   await page.goto(${JSON.stringify(url)});
-  return await page.getByRole("heading").first().innerText();
+
+  const heading = page.getByRole("heading").first();
+  return await heading.innerText();
 }`;
+
+// Send those instructions to the browser and return its reply.
 return await playwright.browserRunCodeUnsafe({ code });
 ```
 
@@ -84,6 +101,7 @@ Call `validate_code` with the project, source, input schema and an idempotency k
 Install the platform checkout's dependencies with `npm run setup`. Set the paths to the installed `@playwright/mcp@0.0.86` entrypoint and a Chromium binary, then run the smoke check from the checkout. It creates an isolated workspace and browser profile, serves a local form, and verifies discovery across two session cells, validation, mocked action tests and live action replay after closing the session.
 
 ```sh
+# Replace both paths with the files on your computer.
 ORGSDK_PLAYWRIGHT_MCP_ENTRY=/path/to/node_modules/@playwright/mcp/cli.js \
 ORGSDK_BROWSER_EXECUTABLE=/path/to/chrome npm run test:browser-agent
 ```
@@ -107,7 +125,10 @@ For example, a Playwright Local sign-in action can declare the following executi
   "execution": {
     "mode": "session-only",
     "requires": [
-      {"label": "an open browser page", "expression": "Boolean(await playwrightLocal.pageInfo({}))"}
+      {
+        "label": "an open browser page",
+        "expression": "Boolean(await playwrightLocal.pageInfo({}))"
+      }
     ],
     "provides": []
   }

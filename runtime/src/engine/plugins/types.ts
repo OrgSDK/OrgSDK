@@ -83,8 +83,18 @@ export interface SafeFunction {
 	 * Example:
 	 * ```ts
 	 * typeDeclarations: `
-	 *   interface SearchResult { query: string; organic: OrganicResult[]; }
-	 *   interface OrganicResult { position: number; title: string; link: string; snippet: string; }
+	 *   // A search returns the original query and a list of matching pages.
+	 *   interface SearchResult {
+	 *     query: string;
+	 *     organic: OrganicResult[];
+	 *   }
+	 *
+	 *   interface OrganicResult {
+	 *     position: number;
+	 *     title: string;
+	 *     link: string;
+	 *     snippet: string;
+	 *   }
 	 * `
 	 * ```
 	 */

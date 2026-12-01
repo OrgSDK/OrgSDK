@@ -32,12 +32,21 @@ Maintainers with Cloudflare D1 access open **orgsdk-feedback → Studio → repo
 From the platform checkout, this read-only query lists the open queue:
 
 ```sh
-npx wrangler d1 execute orgsdk-feedback --config wrangler.feedback.jsonc --remote --command "SELECT report_id, received_at, category, plugin, summary FROM reports WHERE status = 'open' ORDER BY received_at DESC"
+# Show the newest open reports first.
+npx wrangler d1 execute orgsdk-feedback \
+  --config wrangler.feedback.jsonc --remote \
+  --command "SELECT report_id, received_at, category, plugin, summary
+             FROM reports
+             WHERE status = 'open'
+             ORDER BY received_at DESC"
 ```
 
 The public receiver accepts only submissions at `POST https://feedback.orgsdk.ai/v1/reports`. Report reads and triage updates require Cloudflare account access. Operators deploy the receiver separately from the npm packages, applying its D1 migrations before deploying the Worker:
 
 ```sh
+# Prepare the inbox database for this version.
 npx wrangler d1 migrations apply orgsdk-feedback --config wrangler.feedback.jsonc --remote
+
+# Make the receiver available at its configured address.
 npx wrangler deploy --config wrangler.feedback.jsonc
 ```

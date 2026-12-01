@@ -51,7 +51,11 @@ test("Studio guides an empty computer through installation and discovers it on r
   await expect(page.getByRole("img", { name: "OrgSDK" })).toBeVisible();
   await expect(page.getByRole("link", { name: "Back to app" })).toHaveCount(0);
   await expect(page.locator("pre")).toHaveText(
-    "npm install -g @orgsdk/cli\norgsdk start",
+    `# Install OrgSDK on this computer.
+npm install -g @orgsdk/cli
+
+# Start OrgSDK and open the address it prints.
+orgsdk start`,
   );
   for (const port of ["28941", "28944"]) {
     responding.add(port);

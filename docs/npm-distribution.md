@@ -7,7 +7,10 @@ The platform package is `@orgsdk/cli`. Its `orgsdk` command supervises the platf
 On Linux with Node.js 22.22.0 or newer:
 
 ```sh
+# Install OrgSDK on this computer.
 npm install -g @orgsdk/cli
+
+# Start OrgSDK and open the address it prints.
 orgsdk start
 ```
 
@@ -22,7 +25,10 @@ Both platform builds generate `dist/THIRD_PARTY_NOTICES.txt` from the installed 
 Install the tarball into a separate directory or globally:
 
 ```sh
+# Replace VERSION with the version on your downloaded file.
 npm install -g ./orgsdk-cli-VERSION.tgz
+
+# Open the local address printed by this command.
 orgsdk start
 ```
 

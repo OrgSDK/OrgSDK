@@ -38,6 +38,8 @@ const manager = new SessionManager({
   // Docker is the default. Use a job image built from the current runtime/.
   image: "orgsdk-job:dev",
 });
+
+// Only this project and client can continue the session.
 const scope = {
   workspaceId: "workspace-id",
   projectId: "project-id",
@@ -50,23 +52,26 @@ try {
     workspaceDirectory: resolve(".runtime/session-workspace"),
     configurationRevision: "project-config-revision",
   });
+
+  // Save a value in the first cell and show it in the run result.
   const first = await manager.execute(session.id, scope, {
     id: crypto.randomUUID(),
     generation: session.generation,
     expectedSequence: 0,
     after: session.cursor,
-    source:
-      "const response = await Promise.resolve({value: 41}); console.log(response); response.value;",
+    source: "const response = { value: 41 };\nreturn response.value;",
   });
+
+  // The next cell can still read the object created in the first.
   const second = await manager.execute(session.id, scope, {
     id: crypto.randomUUID(),
     generation: session.generation,
     expectedSequence: first.cell.sequence,
     after: first.nextCursor,
-    source:
-      "let value = response.value; value++; console.log(value); return value;",
+    source: "return response.value + 1;",
   });
-  // second.cell.result === 42. response is the original live object.
+  console.log(second.cell.result); // 42
+
   const complete = await manager.close(session.id, scope);
   // complete.cells contains exact source, inputs, digests, results and errors.
   // complete.events contains the ordered execution history and final close event.
@@ -140,6 +145,7 @@ Defaults are 15 minutes idle, five minutes per cell, 30 seconds startup, 16 resi
 ## Verification
 
 ```sh
+# Run the executor checks from the runtime folder.
 cd runtime
 bun run check
 

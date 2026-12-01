@@ -1,5 +1,11 @@
 # Changelog
 
+## 2.8.1
+
+### Changed
+
+- Studio and the platform guides explain example inputs, steps and results, including a starter test for the greeting action.
+
 ## 2.8.0
 
 ### Added
