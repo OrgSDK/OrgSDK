@@ -5,7 +5,10 @@ The `@orgsdk/executor` npm package provides `orgsdk-executor`. Install it with `
 Create an executor identity for the chosen project in the application. Register using its token on stdin (or `EXECUTOR_TOKEN`), without placing the token in command history:
 
 ```sh
+# Use your installation address and a private folder for this runner.
 orgsdk-executor register --url http://localhost:8080 --data /path/to/private-runner
+
+# Start listening for work using the registration in that folder.
 orgsdk-executor start --data /path/to/private-runner
 ```
 
@@ -24,7 +27,10 @@ No built-in plugin implementations are shipped. Supply a self-contained ESM Java
 An administrator can preinstall a local bundle with the same digest checks. Leave `package_url` blank in the catalog for a release available only as a local file; each assigned agent needs its own installed copy:
 
 ```sh
-orgsdk-executor install --agent AGENT_ID --manifest manifest.json --file plugin.mjs --data /path/to/private-runner
+# Replace AGENT_ID with the ID of the project runner receiving the plugin.
+orgsdk-executor install --agent AGENT_ID \
+  --manifest manifest.json --file plugin.mjs \
+  --data /path/to/private-runner
 ```
 
 Runtime checks: `bun run check`. Run `npm run smoke:node` and `npm run smoke:bun` to pack and install into temporary storage, then exercise the same built-worker, plugin, validation/test, session and shutdown assertions under the selected runtime. The Node check removes Bun from PATH. The Bun check executes the suite and its CLI, job, validation, session and manager child processes with Bun. Both verify the executing runtime and clean their temporary fixtures. Source unit tests use `bun:test` and Bun HTTP/process fixtures, so `bun run check` remains a separate Bun-only gate; the packed behavioral suite supplies the matching Node/Bun coverage. Docker execution remains an opt-in integration check. Build JavaScript with `npm run build`; build a local installable artifact with `npm pack` (which runs the build automatically). Do not publish without separate authorization.
@@ -49,7 +55,10 @@ Docker mode also needs Docker
 Engine. Extract the installer from the tarball and run it as root:
 
 ```sh
+# Use the filename of the executor package you transferred.
 tar -xzf orgsdk-executor-1.1.0.tgz package/scripts/install-service.sh
+
+# Set up a service named researcher that runs jobs in Docker.
 sudo bash package/scripts/install-service.sh "$PWD/orgsdk-executor-1.1.0.tgz" researcher docker
 ```
 
@@ -94,7 +103,10 @@ Some libraries (such as Playwright) need their original package-file layout. Opt
 Browser's engine is a runner prerequisite. The optional `Dockerfile.chromium` includes the Chromium version matching Playwright 1.60.0; it adds no plugin implementations to the platform:
 
 ```sh
+# Build a job image with the browser already installed.
 docker build -t orgsdk-job:chromium -f runtime/Dockerfile.chromium runtime
+
+# Use that image for the jobs this runner receives.
 EXECUTOR_IMAGE=orgsdk-job:chromium orgsdk-executor start --mode docker
 ```
 
@@ -103,6 +115,7 @@ Independently managed executors can select that image using `EXECUTOR_IMAGE`. St
 Release acceptance can be repeated without a personal installation or provider API calls:
 
 ```sh
+# Check the bundles listed in the public plugin catalog.
 bun --no-env-file runtime/scripts/verify-plugin-releases.ts \
   --catalog https://orgsdk.ai/plugins/releases.json
 ```

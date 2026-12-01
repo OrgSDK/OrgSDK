@@ -1,7 +1,11 @@
 import { Check, Copy } from "lucide-react";
 import { useState, type ReactNode } from "react";
 
-const commands = "npm install -g @orgsdk/cli\norgsdk start";
+const commands = `# Install OrgSDK on this computer.
+npm install -g @orgsdk/cli
+
+# Start OrgSDK and open the address it prints.
+orgsdk start`;
 
 export function InstallCommands(): ReactNode {
   const [feedback, setFeedback] = useState("");

@@ -7,7 +7,10 @@ OrgSDK gives external AI clients persistent projects for executing code and buil
 On Linux with Node.js 22.22.0 or newer, install the platform package and start it:
 
 ```sh
+# Install OrgSDK on this computer.
 npm install -g @orgsdk/cli
+
+# Start OrgSDK and open the address it prints.
 orgsdk start
 ```
 

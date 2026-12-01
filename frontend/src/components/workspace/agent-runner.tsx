@@ -60,10 +60,11 @@ export function ProjectRunner({
       setBusy(false);
     }
   };
-  const command =
-    "orgsdk executor register --url " +
-    origin +
-    "\norgsdk executor start --mode docker";
+  const command = `# Paste the project token when prompted.
+orgsdk executor register --url ${origin}
+
+# Keep the runner listening for work from this project.
+orgsdk executor start --mode docker`;
   const [now, setNow] = useState(0);
   useEffect(() => {
     const update = () => {

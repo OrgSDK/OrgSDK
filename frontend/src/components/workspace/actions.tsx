@@ -58,8 +58,13 @@ const Editor = dynamic(
   { ssr: false },
 );
 
-const initialSource =
-  'const { name } = actionParams;\nreturn `Hello, ${name ?? "world"}!`;';
+const initialSource = [
+  '// Change "name" in the run inputs to choose who to greet.',
+  'const name = actionParams.name ?? "world";',
+  "",
+  '// With the sample inputs, the result is "Hello, team!".',
+  "return `Hello, ${name}!`;",
+].join("\n");
 function ActionWorkspace({
   projects,
   onDirtyChange,
@@ -82,7 +87,7 @@ function ActionWorkspace({
   const [savedSource, setSavedSource] = useState(initialSource);
   const [versions, setVersions] = useState<ActionVersion[]>([]);
   const [versionId, setVersionId] = useState("");
-  const initialSchema = '{"type":"object"}';
+  const initialSchema = '{"type": "object"}';
   const [mode, setMode] =
     useState<ActionVersion["execution"]["mode"]>("standalone");
   const [conditions, setConditions] = useState(conditionsText());
