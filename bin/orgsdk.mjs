@@ -25,6 +25,11 @@ function requireSupportedHost() {
 
 async function main() {
   const args = process.argv.slice(2);
+  if (["mcp", "tool"].includes(args[0])) {
+    requireSupportedHost();
+    const { projectCli } = await import("../dist/launcher/project-cli.js");
+    return projectCli(args);
+  }
   if (["package", "run", "session", "action"].includes(args[0])) {
     requireSupportedHost();
     const { headless } = await import("../dist/launcher/headless.js");

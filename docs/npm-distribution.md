@@ -2,19 +2,19 @@
 
 Tracking: [Node.js distribution issue #7](https://github.com/OrgSDK/OrgSDK/issues/7).
 
-The platform package is `@orgsdk/cli`. Its `orgsdk` command supervises the platform and separate HTTP executor. The independently installable runner is `@orgsdk/executor`. Both packages use public access on the npm registry. The package manifests record the source version. Commands containing `VERSION` require a selected published version.
-
-On Linux with Node.js 22.22.0 or newer:
+The Linux package `@orgsdk/cli` includes project-local commands and the execution worker. Install it with Node.js 22.22.0 or newer. Run the second command from the repository your agent will open.
 
 ```sh
 # Install OrgSDK on this computer.
 npm install -g @orgsdk/cli
 
-# Start OrgSDK and open the address it prints.
-orgsdk start
+# Print the project directory that owns this session's work.
+orgsdk tool call list_projects
 ```
 
-The platform already includes its local executor. Install `@orgsdk/executor` separately only when managing a runner independently.
+Configure the harness to launch `orgsdk mcp --stdio`. From another working directory, append `--project` and the absolute project path. [Harness setup and project files](headless.md#connect-an-agent-harness)
+
+Use `orgsdk start` for the server-backed installation, Studio and the supervised HTTP executor. Install `@orgsdk/executor` separately when managing a runner independently. Both packages use public access on npm. Commands containing `VERSION` require a selected published version.
 
 ## Build and install
 
@@ -28,13 +28,13 @@ Install the tarball into a separate directory or globally:
 # Replace VERSION with the version on your downloaded file.
 npm install -g ./orgsdk-cli-VERSION.tgz
 
-# Open the local address printed by this command.
-orgsdk start
+# Check the installed package from the repository you want to use.
+orgsdk tool call list_projects
 ```
 
 The installed product needs Node.js, but no source checkout, Bun, frontend build tooling or Docker for host mode. SQLite and password hashing use native dependencies; npm must install the packages appropriate to the host. A platform without a matching native prebuild may need its dependency's native build prerequisites. The supported installation target is Linux; project filesystem operations require `/proc`.
 
-New local installations try loopback ports 28940 through 28947 and remember their selected port. Existing installations without a saved port use 8080. The CLI prints the address. An explicit port is exact. Complete setup in the browser. The local executor manager creates project registrations through the existing authenticated HTTP bootstrap protocol. It never opens the application database. A private bootstrap credential is stored outside the package alongside the installation data. Job workers receive scoped run authority, not the manager credential.
+With `orgsdk start`, new server installations try loopback ports 28940 through 28947 and remember their selected port. Existing installations without a saved port use 8080. The CLI prints the address. An explicit port is exact. Complete setup in the browser. The local executor manager creates project registrations through the existing authenticated HTTP bootstrap protocol. It never opens the application database. A private bootstrap credential is stored outside the package alongside the installation data. Job workers receive scoped run authority, not the manager credential.
 
 Host mode uses the current OS account and is intended for trusted code, plugins and clients. Validation and action tests run in disposable workers with allowlisted inputs and no project capability or project directory. They do not gain an OS sandbox from that separation. Docker mode remains available when configured with an executor image, network and data mounts.
 

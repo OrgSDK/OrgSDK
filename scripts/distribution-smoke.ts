@@ -1,3 +1,4 @@
+import { verifyProjectMcp } from "./distribution-project-mcp";
 import { verifyPackagedHeadless } from "./distribution-headless";
 import { verifyStudioDistribution } from "./verify-studio-distribution";
 import { verifyPackagedMcp } from "./distribution-mcp.ts";
@@ -89,6 +90,7 @@ try {
   console.log(
     `Installed ${manifest.name}@${manifest.version} from ${packageSpec}`,
   );
+  await verifyProjectMcp(cli, directory, minimalEnv);
   await verifyPackagedHeadless(cli, directory, minimalEnv);
   const port = await availablePort();
   installation = await startInstallation(cli, directory, port, runtimePath);

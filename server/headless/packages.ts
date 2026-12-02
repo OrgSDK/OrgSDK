@@ -1,12 +1,7 @@
+import { withProjectDirectory } from "../../runtime/src/project-files";
+import { readProjectText } from "./project-text";
 import { randomUUID } from "node:crypto";
-import {
-  mkdir,
-  readFile,
-  readdir,
-  rename,
-  rm,
-  writeFile,
-} from "node:fs/promises";
+import { readdir, rename, rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import type { z } from "zod";
 import { catalogEntries, catalogRelease } from "../plugins/catalog";
@@ -32,8 +27,8 @@ export const packagePinSchema = releaseSchema.refine(
 );
 export type PackagePin = z.infer<typeof packagePinSchema>;
 
-export async function searchPackages(query: string) {
-  const input = librarySearchInput.parse({ query });
+export async function searchPackages(query: string, limit?: number) {
+  const input = librarySearchInput.parse({ query, limit });
   const matches = rankListings(
     await marketplaceListings(),
     input.query,
@@ -49,15 +44,10 @@ export async function searchPackages(query: string) {
   );
 }
 
-function pinsDirectory(project: string) {
-  return join(project, "orgsdk", "packages");
-}
+const pinsDirectory = "orgsdk/packages";
 
-function pinPath(project: string, slug: string) {
-  return join(
-    pinsDirectory(project),
-    releaseSchema.shape.slug.parse(slug) + ".json",
-  );
+function pinFilename(slug: string) {
+  return releaseSchema.shape.slug.parse(slug) + ".json";
 }
 
 function isMissing(error: unknown) {
@@ -65,8 +55,13 @@ function isMissing(error: unknown) {
 }
 
 async function readPin(project: string, slug: string) {
-  const file = pinPath(project, slug);
-  const text = await readFile(file, "utf8");
+  const file = pinFilename(slug);
+  const text = await withProjectDirectory(
+    project,
+    pinsDirectory,
+    false,
+    (directory) => readProjectText(join(directory, file)),
+  );
   const pin = packagePinSchema.parse(JSON.parse(text));
   if (pin.slug !== slug) {
     throw new Error(`Package slug in ${file} must match its filename.`);
@@ -98,7 +93,12 @@ async function selectedPin(project: string, slug: string) {
 export async function readPackagePins(project: string): Promise<PackagePin[]> {
   let filenames: string[];
   try {
-    filenames = await readdir(pinsDirectory(project));
+    filenames = await withProjectDirectory(
+      project,
+      pinsDirectory,
+      false,
+      (directory) => readdir(directory),
+    );
   } catch (error) {
     if (!isMissing(error)) {
       throw error;
@@ -118,7 +118,7 @@ export async function usePackage(
   slug: string,
   version: string,
 ) {
-  const target = pinPath(project, slug);
+  const filename = pinFilename(slug);
   const pin = packagePinSchema.parse(await catalogRelease(slug, version));
   const current = await existingPin(project, slug);
   if (current?.version === version && current.digest !== pin.digest) {
@@ -126,16 +126,23 @@ export async function usePackage(
       `Published digest for ${slug}@${version} differs from the project pin.`,
     );
   }
-  await mkdir(pinsDirectory(project), { recursive: true });
-  const temporary = target + "." + randomUUID() + ".tmp";
-  try {
-    await writeFile(temporary, JSON.stringify(pin, null, 2) + "\n", {
-      flag: "wx",
-    });
-    await rename(temporary, target);
-  } finally {
-    await rm(temporary, { force: true });
-  }
+  await withProjectDirectory(
+    project,
+    pinsDirectory,
+    true,
+    async (directory) => {
+      const target = join(directory, filename);
+      const temporary = target + "." + randomUUID() + ".tmp";
+      try {
+        await writeFile(temporary, JSON.stringify(pin, null, 2) + "\n", {
+          flag: "wx",
+        });
+        await rename(temporary, target);
+      } finally {
+        await rm(temporary, { force: true });
+      }
+    },
+  );
   return {
     slug,
     version,
@@ -161,10 +168,15 @@ export async function packageDocs(
   slug: string,
   version?: string,
 ) {
-  const pin =
-    version === undefined
-      ? await selectedPin(project, slug)
-      : await catalogRelease(slug, version);
+  let pin = await existingPin(project, slug);
+  if (version !== undefined && pin?.version !== version) {
+    pin = await catalogRelease(slug, version);
+  }
+  if (!pin) {
+    throw new Error(
+      `No version selected for ${slug}. Select a package version first.`,
+    );
+  }
   return {
     slug,
     version: pin.version,

@@ -72,6 +72,12 @@ test("exact local documentation and read-only updates survive a changed or unava
     release_notes: null,
     release_notes_url: null,
   });
+  expect(
+    await packageDocs(project, release.slug, release.version),
+  ).toMatchObject({
+    digest: release.digest,
+    documentation: release.documentation,
+  });
   expect(await readPackagePins(project)).toMatchObject([
     { slug: "github", version: "1.2.0" },
   ]);

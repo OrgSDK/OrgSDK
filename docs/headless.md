@@ -1,6 +1,28 @@
-# Build a tested action from the shell
+# Work with OrgSDK in a project
 
 Run these examples in an empty project directory on Linux with Node.js 22.22.0 or newer and the `@orgsdk/cli` npm package installed. The current directory identifies the project. Each command exits after returning its result. A named session keeps a local worker alive for the next command. These commands work independently of Studio, accounts and the OrgSDK server.
+
+## Connect an agent harness
+
+In OpenCode, save the following `opencode.json` in the repository and open that directory in the harness. The `orgsdk` executable must be on its PATH.
+
+```json
+{
+  "mcp": {
+    "orgsdk": {
+      "type": "local",
+      "command": ["orgsdk", "mcp", "--stdio"],
+      "enabled": true
+    }
+  }
+}
+```
+
+Ask the agent to call `list_projects`, confirm the returned root, then call `execute_code` with `{"source":"return 6 * 7;"}`. The cell result should be 42. For a harness launched elsewhere, append `"--project", "/absolute/path/to/repository"` to the command array, replacing the path with your project directory. Each connection works in one project.
+
+Use `orgsdk tool list` to see the same descriptions and input schemas in a shell. For example, `orgsdk tool call execute_code --input '{"source":"return 6 * 7;"}'` calls the same operation. MCP clients should inspect the result of each call. A code failure includes its cell and diagnostic. Invalid arguments produce a protocol error.
+
+Open a named session when later calls need its values. For example, call `open_session` with `{"name":"review"}` and use `review` as the session in the shell commands below. A later harness can reconnect with `read_session` and submit the next cell. Close the session explicitly to release its worker and browser. Disconnecting the harness releases its stdio process.
 
 ## Try a review in a session
 
@@ -114,8 +136,38 @@ Successful commands write JSON to standard output. For code and action execution
 
 Commit the intended source and definitions together with `orgsdk/packages/` and `orgsdk/actions/` to reproduce a project. The latter holds each saved version's `action.ts` and `action.json`. Copying these directories lets a second shell harness search, inspect, test and run the pinned version. A fresh machine needs access to download any uncached package or browser binary and must meet its documented prerequisites.
 
-File operations in code use the project's `workspace/` directory. Session journals and runtime caches live under `$XDG_STATE_HOME/orgsdk/headless/` (by default `~/.local/state/orgsdk/headless/`) and are scoped to the absolute project path. Private local sockets connect CLI invocations to a live session owned by the same OS user. Closing a session releases its live worker and browser. A journal preserves observations, while an interrupted worker's live values and page must be recreated.
+New projects keep exploratory files in `orgsdk/.local/workspace/`, session journals in `orgsdk/.local/history/` and session-name pointers alongside them. OrgSDK creates a Git ignore rule inside the private directory. Existing projects with a `workspace/` directory continue to use it for file operations. Review its contents before committing. A fresh clone carries the files you chose to commit. To move retained history, close active sessions and move the whole project including hidden files, preserving private file permissions. Use `list_runs`, `get_run` and `read_session` to reopen the evidence.
 
-The local runtime executes trusted project code and packages with the host user's privileges. Keep credentials and private browser evidence outside version control. Use the server-backed project for credential injection, shell approvals, configured integrations and managed workspace access.
+Local workers execute trusted project code and packages with the user's host privileges. A harness with shell access has the access of its OS account. For trials with independent agents, run the harness, its shell and its MCP process inside a disposable environment with only the trial project, dedicated browser identity and required dependencies accessible.
 
-Before first execution, the CLI matches each package's URL, digest and execution metadata against the configured catalogue. It keeps verification receipts in a private per-user state directory. With the receipt and package files already present, the same user can replay offline. A fresh machine needs the catalogue and bundle download. A one-off run returns a session ID that you can pass to `orgsdk session inspect` from the same directory.
+For a site login, use the browser package's named private profile and sign in interactively with a dedicated account. The runner keeps browser state and verified downloads in per-user storage outside Git. Prepare the identity separately on a fresh clone or machine. Never put passwords, tokens or cookie values in submitted source, inputs, returned results or screenshots. Journals retain caller-supplied code and inputs. Credential-backed plugins, remote OAuth connections and shell approvals use the server-backed installation.
+
+For known sensitive values, point the launching process's `ORGSDK_REDACT_FILE` at an absolute path to a private JSON file outside the project. Its contents are an array of literal strings (up to 64), with mode 0600. Keep the file and its path free of symlinks. Set it before opening a session. OrgSDK rejects submitted code, inputs and action definitions containing these values, and masks literal matches in recorded session output. This guard matches the supplied strings. Use private browser sign-in for credentials.
+
+Before execution, OrgSDK matches executable pins against the configured catalogue and verifies the bundle digest. Package verification receipts belong to the user and remain outside the checkout. A fresh machine needs the catalogue, bundles and any browser prerequisites. A shared repository cannot grant approval or supply a trusted verification receipt.
+
+## Transition from an existing installation
+
+A 2.9 headless project already owns `orgsdk/actions/` and `orgsdk/packages/`. Keep them in place. Close live sessions with the CLI that opened them before upgrading. For older journals, use 2.9 at the original project path, or explicitly copy selected, closed journal JSON files and their session-name `.latest` pointers from `$XDG_STATE_HOME/orgsdk/headless/<sha256-of-absolute-project-path>/` into the corresponding history and pointer locations described above. The default state home is `~/.local/state`. Preserve owner-only permissions and inspect the destination before copying. Browser sign-in, leases and sockets belong to the original execution environment.
+
+In a server-backed installation the SQLite database holds accounts, grants, action versions, test suites, runs, schedules and encrypted credentials. The installation owns its encryption key. Its executor has separate project folders. To bring an action into a repository, inspect its exact version, copy the reviewed TypeScript and schemas, select matching published packages, and supply representative tests. Save it with the project CLI and verify the result in a disposable session. Local references and digests are assigned by the project. Promoted actions include the observed run ID and source digest. Use the project-local MCP release or newer to read versions with this provenance. Keep the installation and its backup for existing callers, audits and server-only functions.
+
+### Existing workspace MCP tools
+
+| Workspace tools | Behavior on stdio |
+| --- | --- |
+| `list_projects`, `get_project_sdk` | Inspect this connection's project and its selected functions and declarations. The project identifier is its resolved path. |
+| `search_plugin_library`, `list_plugins`, `list_project_plugins` | Search the published library or inspect this project's pins and requirements. Use `get_package_docs` for one version, `select_package` to pin it and `get_package_updates` to inspect changes. |
+| `execute_code`, `validate_code` | Execute or type-check a fresh TypeScript cell with the project SDK. Validation accepts optional inline input and output JSON Schemas and checks their syntax. Execution and saved action tests check runtime values. Local calls return their result directly. |
+| `open_session`, `execute_cell`, `read_session`, `close_session` | Use a session name or returned identifier. Separate named sessions may coexist. A cell ID and expected sequence protect retried appends. |
+| `get_run`, `get_run_events`, `cancel_run` | Use the returned run ID to inspect status, inputs, `output.result`, cell diagnostics and event sequences. Cancellation interrupts an active named or one-off cell and ends its execution generation. `list_runs` finds recorded IDs. |
+| `list_actions`, `get_action`, `run_action`, `run_action_in_session` | Discover local actions by purpose and replay an exact name and numeric version using its pinned requirements. |
+| `promote_run`, `save_action` | Promote observed code or submit source, schemas and explicit test cases. Saving validates and tests before publishing a project version. |
+| `save_tests`, `get_tests`, `run_tests` | Tests belong to each saved action version. Changing the cases publishes a tested version. Local test execution returns its result directly. |
+| `configure_plugin` | The installation manages configuration revisions, encrypted credentials and disconnection. Use `select_package` locally to pin a package. Credential and approval requirements continue to apply. |
+| `list_approvals`, `list_documents` | These read the installation's human approvals and workspace documents. Connect to that installation for those records. |
+| `submit_feedback` | The installation sends an explicitly authorized report to the maintainer inbox. Use its scoped token for this operation. |
+
+Server MCP clients can keep their installation URL, bearer token, scopes, workspace IDs, queued run polling and supported idempotency keys. When changing a client to stdio, refresh its tool schemas and adapt it to synchronous results, action names and version numbers, run IDs returned in receipts and the local session lifecycle.
+
+For retriable calls, supply the same optional `idempotency_key` and arguments through either interface. A completed request returns its original result. Keys are project-wide across tools. Concurrent or interrupted requests reserve their keys before any effect. If a request has no completed receipt, inspect the project history before submitting a new key. The ignored `orgsdk/.local/requests/` directory stores private key hashes, references to session and run journals, and the results of keyed validation and isolated tests. Moving retained history carries these receipts too. A repeated call without a key can run again.

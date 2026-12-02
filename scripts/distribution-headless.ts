@@ -44,7 +44,21 @@ export async function verifyPackagedHeadless(
     ),
     writeFile(join(cwd, "start.ts"), "const baseline: number = 40;"),
     writeFile(join(cwd, "continue.ts"), "return baseline + 2;"),
+    writeFile(
+      join(cwd, "image-result.ts"),
+      'return {image: "x".repeat(175000)};',
+    ),
   ]);
+
+  // Browser screenshots can outgrow a single IPC write. Check the bytes the
+  // caller receives through the installed CLI, including its one-off shutdown.
+  const image = z
+    .object({
+      passed: z.literal(true),
+      cell: z.object({ result: z.object({ image: z.string() }) }),
+    })
+    .parse(await run("run", "--file", "image-result.ts"));
+  assert.equal(image.cell.result.image, "x".repeat(175000));
 
   const saved = z
     .object({

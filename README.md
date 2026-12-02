@@ -1,29 +1,29 @@
 # OrgSDK
 
-OrgSDK gives external AI clients persistent projects for executing code and building tested, reusable actions. The application combines a static Next.js interface with a Node.js or Bun API, tRPC, and a Drizzle-managed SQLite store. Executors are independent HTTP clients; they do not access the application database.
+OrgSDK lets an agent run TypeScript in a project, inspect what happened and save the steps worth repeating as a tested, versioned action. Another agent can open the same repository and call that version.
 
-## Use OrgSDK from a shell
+## Start in your project
 
-With `@orgsdk/cli` installed on Linux, run this in a project directory. It returns matching browser packages and their published versions.
-
-```sh
-# Find packages that can inspect a development app and capture a screenshot.
-orgsdk package search "browser smoke test"
-```
-
-Keep a page open across commands, save the steps worth repeating, and call the tested version from another shell. [Headless CLI guide](docs/headless.md)
-
-## Install from npm
-
-On Linux with Node.js 22.22.0 or newer, install the platform package and start it:
+On Linux with Node.js 22.22.0 or newer, open the repository where you want to keep your work.
 
 ```sh
-# Install OrgSDK on this computer.
+# Install the command your shell and agent harness will use.
 npm install -g @orgsdk/cli
 
-# Start OrgSDK and open the address it prints.
-orgsdk start
+# Check where OrgSDK will save this project's work.
+orgsdk tool call list_projects
+
+# Run a TypeScript cell and inspect the returned result.
+printf '%s\n' 'return 6 * 7;' | orgsdk run
 ```
+
+The first call prints the resolved project directory. The cell returns 42. To use the same tools over MCP, configure your harness to launch `orgsdk mcp --stdio` in this directory. The harness owns the transport process. Named execution sessions remain available between connections. [Harness configuration, tool inventory and migration](docs/headless.md#connect-an-agent-harness)
+
+Use package discovery to find a capability, inspect its exact version and try it in a session. Commit the action source, contract, tests and package pins once you have a repeatable result. [Build a tested action](docs/headless.md#save-the-part-worth-repeating)
+
+## Use an existing installation or set up Studio
+
+For shared workspaces, server-managed credentials, remote runners and approvals, run `orgsdk start`.
 
 Open the installation URL printed at startup and create your workspace and account. The command starts the platform and a separate executor manager. It connects a local runner for each enabled project, so code, validation and action tests can run without a separate registration command. Neither Bun nor Docker is required for this local mode. Code and plugins run with your current user's host privileges; use trusted code and clients. This mode is not an operating-system sandbox.
 

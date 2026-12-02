@@ -40,7 +40,10 @@ await build({
   packages: "external",
 });
 await build({
-  entryPoints: { headless: "server/headless/cli.ts" },
+  entryPoints: {
+    headless: "server/headless/cli.ts",
+    "project-cli": "server/headless/project-cli.ts",
+  },
   outdir: "dist/launcher",
   bundle: true,
   platform: "node",

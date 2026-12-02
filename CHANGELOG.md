@@ -1,5 +1,20 @@
 # Changelog
 
+## 2.10.0
+
+### Added
+
+- Launch project-local tools with `orgsdk mcp --stdio` or `orgsdk tool`, reconnect to named sessions, and carry tested actions and retained run history with the project. Call `list_projects` to confirm the directory. The [headless guide](docs/headless.md) includes a harness configuration, the tool inventory and migration instructions.
+- Promote observed code to tested action versions and replay the exact version from another harness or a fresh clone. The CLI and MCP share package pins, session workers and run receipts.
+
+### Changed
+
+- New project exploration and run journals live in the ignored `orgsdk/.local/` directory. Existing 2.9 journals stay in their original location until explicitly copied. Server-backed credentials, access grants and approvals stay with their installation.
+
+### Fixed
+
+- One-off executions wait for the caller to receive large results before releasing their worker.
+
 ## 2.9.0
 
 ### Added

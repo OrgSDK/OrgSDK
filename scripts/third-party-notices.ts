@@ -4,6 +4,7 @@ import { z } from "zod";
 const packages = [
   "node_modules/@modelcontextprotocol/client",
   "node_modules/@modelcontextprotocol/core",
+  "node_modules/@modelcontextprotocol/server",
   "frontend/node_modules/eventsource",
   "frontend/node_modules/eventsource-parser",
   "frontend/node_modules/monaco-editor",
