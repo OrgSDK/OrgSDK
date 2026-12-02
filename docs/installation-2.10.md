@@ -31,6 +31,10 @@ npm install --prefix "$HOME/.local/orgsdk-tools/project" @orgsdk/cli@3
 
 Use the absolute path to this new `orgsdk` executable as the first element in your harness command array. JSON command arrays do not expand `$HOME` or `~`. Keep the service's executable path and its installation directory separate from the new project's Git directory. [Project configuration and first action](headless.md#connect-an-agent-harness)
 
+## Existing plugin build commands
+
+A project that pins a 2.x CLI for `orgsdk executor package-plugin` can keep that build tool and lockfile. To maintain a plugin independently of the installation CLI, select a tested version of `@orgsdk/executor` as a project development dependency and use its `orgsdk-executor package-plugin` command with the same packaging arguments. Rebuild and check the emitted bundle, manifest, digest and notices before changing a published pin. [Independent executor packager](https://github.com/OrgSDK/OrgSDK/blob/v2.10.0/runtime/README.md#publishing-compatible-plugin-bundles)
+
 ## Keep a recoverable installation
 
 Use the **matching installation CLI** for maintenance. The 2.10.0 `backup DESTINATION --data DIRECTORY` command writes a verified SQLite snapshot. Preserve the matching `encryption.key`, executor project files, registration/bootstrap material, configuration and any separately mounted storage with their private permissions. They are needed to restore credentials, project files and runner access. Keep existing backups. Rehearse recovery into a separate empty installation with the same release before any operational cutover. [2.10.0 backup and recovery](https://github.com/OrgSDK/OrgSDK/blob/v2.10.0/README.md#backup-and-recovery)
