@@ -27,17 +27,26 @@ const definitions = tools.map(({ name, description, inputSchema }) => ({
 }));
 
 async function call(project: string, name: string, args: unknown) {
-  if (process.env.ORGSDK_REDACT_FILE) {
-    const runtime = await loadHeadlessRuntime();
-    await runtime.assertRecordable(project, { name, args });
-  }
+  const privacy = process.env.ORGSDK_REDACT_FILE
+    ? await loadHeadlessRuntime()
+    : undefined;
+  await privacy?.assertRecordable(project, { name, args });
   const tool = tools.find((tool) => tool.name === name);
   if (!tool) {
     throw new InvalidToolArguments(
       `Unknown tool: ${name}. Use orgsdk tool list to discover the project tools.`,
     );
   }
-  return tool.call(project, args);
+  try {
+    const result = await tool.call(project, args);
+    await privacy?.assertRecordable(project, result);
+    return result;
+  } catch (error) {
+    if (error instanceof Error) {
+      await privacy?.assertRecordable(project, error.message);
+    }
+    throw error;
+  }
 }
 
 function listen(project: string) {

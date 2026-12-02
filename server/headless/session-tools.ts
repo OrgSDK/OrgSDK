@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { z } from "zod";
+import type { HeadlessRun } from "../../runtime/src/headless/contracts";
 import { sourceText } from "../shared/contracts";
 import { inspectAction } from "./actions";
 import { localTool } from "./local-tool";
@@ -10,6 +11,24 @@ const name = z.string().regex(/^[a-z0-9][a-z0-9_-]{0,63}$/);
 const sessionId = name.describe("Session name or session ID.");
 const after = z.int().nonnegative().default(0);
 const limit = z.int().min(1).max(100).default(100);
+
+function runView(run: HeadlessRun) {
+  const { cell } = run;
+  return {
+    ...run,
+    id: cell.runId,
+    status: cell.status === "rejected" ? "failed" : cell.status,
+    inputs: cell.inputs,
+    output: cell.status === "succeeded" ? { result: cell.result } : null,
+    error: cell.error ?? null,
+    source: cell.source,
+    source_digest: cell.sourceDigest,
+    configuration_revision: run.configurationRevision,
+    action_version: cell.actionVersionId ?? null,
+    created_at: cell.startedAt,
+    updated_at: cell.finishedAt ?? cell.startedAt,
+  };
+}
 
 export const sessionTools = [
   localTool(
@@ -114,7 +133,7 @@ export const sessionTools = [
     "Read a retained cell by run ID, including its source, result, diagnostics and events.",
     z.strictObject({ id: z.uuid() }),
     async (project, { id }) =>
-      (await loadHeadlessRuntime()).getRun(project, id),
+      runView(await (await loadHeadlessRuntime()).getRun(project, id)),
   ),
   localTool(
     "get_run_events",
@@ -124,7 +143,12 @@ export const sessionTools = [
       const run = await (await loadHeadlessRuntime()).getRun(project, args.id);
       const events = run.events
         .filter((event) => event.cursor > args.after)
-        .slice(0, args.limit);
+        .slice(0, args.limit)
+        .map((event) => ({
+          ...event,
+          sequence: event.cursor,
+          created_at: event.timestamp,
+        }));
       return { events, next_cursor: events.at(-1)?.cursor ?? args.after };
     },
   ),
@@ -133,6 +157,6 @@ export const sessionTools = [
     "Interrupt an active cell, ending that execution generation. Inspect the retained record after cancellation.",
     z.strictObject({ id: z.uuid() }),
     async (project, { id }) =>
-      (await loadHeadlessRuntime()).cancelRun(project, id),
+      runView(await (await loadHeadlessRuntime()).cancelRun(project, id)),
   ),
 ];

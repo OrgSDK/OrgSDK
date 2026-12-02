@@ -1,7 +1,7 @@
 import { basename } from "node:path";
 import { z } from "zod";
 import { sdkDeclarations } from "../../runtime/src/sdk-declarations";
-import { sourceText } from "../shared/contracts";
+import { schema, sourceText } from "../shared/contracts";
 import { localTool } from "./local-tool";
 import { readPackagePins } from "./packages";
 import { loadHeadlessRuntime } from "./runtime";
@@ -44,8 +44,14 @@ export const projectTools = [
   localTool(
     "validate_code",
     "Type-check a fresh TypeScript cell against the project's SDK without executing it.",
-    z.strictObject({ source }),
+    z.strictObject({
+      source,
+      input_schema: z.record(z.string(), z.json()).optional(),
+      output_schema: z.record(z.string(), z.json()).optional(),
+    }),
     async (project, args) => {
+      schema(args.input_schema);
+      schema(args.output_schema);
       const sdk = await projectSdk(project);
       const runtime = await loadHeadlessRuntime();
       return {

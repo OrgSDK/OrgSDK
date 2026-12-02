@@ -144,7 +144,7 @@ For a site login, use the browser package's named private profile and sign in in
 
 For known sensitive values, point the launching process's `ORGSDK_REDACT_FILE` at an absolute path to a private JSON file outside the project. Its contents are an array of literal strings (up to 64), with mode 0600. Keep the file and its path free of symlinks. Set it before opening a session. OrgSDK rejects submitted code, inputs and action definitions containing these values, and masks literal matches in recorded session output. This guard matches the supplied strings. Use private browser sign-in for credentials.
 
-Before execution, OrgSDK matches executable pins against the configured catalogue and verifies the bundle digest. Receipts belong to the user and remain outside the checkout. A fresh machine needs the catalogue, bundles and any browser prerequisites. A shared repository cannot grant approval or supply a trusted verification receipt.
+Before execution, OrgSDK matches executable pins against the configured catalogue and verifies the bundle digest. Package verification receipts belong to the user and remain outside the checkout. A fresh machine needs the catalogue, bundles and any browser prerequisites. A shared repository cannot grant approval or supply a trusted verification receipt.
 
 ## Transition from an existing installation
 
@@ -158,9 +158,9 @@ In a server-backed installation the SQLite database holds accounts, grants, acti
 | --- | --- |
 | `list_projects`, `get_project_sdk` | Inspect this connection's project and its selected functions and declarations. The project identifier is its resolved path. |
 | `search_plugin_library`, `list_plugins`, `list_project_plugins` | Search the published library or inspect this project's pins and requirements. Use `get_package_docs` for one version, `select_package` to pin it and `get_package_updates` to inspect changes. |
-| `execute_code`, `validate_code` | Execute or check a TypeScript cell with the project SDK. Local calls return their result directly. |
+| `execute_code`, `validate_code` | Execute or type-check a fresh TypeScript cell with the project SDK. Validation accepts optional inline input and output JSON Schemas and checks their syntax. Execution and saved action tests check runtime values. Local calls return their result directly. |
 | `open_session`, `execute_cell`, `read_session`, `close_session` | Use a session name or returned identifier. Separate named sessions may coexist. A cell ID and expected sequence protect retried appends. |
-| `get_run`, `get_run_events`, `cancel_run` | Inspect retained cells and their events by run ID. Cancellation can interrupt active work in a named session. `list_runs` finds recorded IDs. |
+| `get_run`, `get_run_events`, `cancel_run` | Use the returned run ID to inspect status, inputs, `output.result`, cell diagnostics and event sequences. Cancellation interrupts an active named or one-off cell and ends its execution generation. `list_runs` finds recorded IDs. |
 | `list_actions`, `get_action`, `run_action`, `run_action_in_session` | Discover local actions by purpose and replay an exact name and numeric version using its pinned requirements. |
 | `promote_run`, `save_action` | Promote observed code or submit source, schemas and explicit test cases. Saving validates and tests before publishing a project version. |
 | `save_tests`, `get_tests`, `run_tests` | Tests belong to each saved action version. Changing the cases publishes a tested version. Local test execution returns its result directly. |
@@ -168,4 +168,6 @@ In a server-backed installation the SQLite database holds accounts, grants, acti
 | `list_approvals`, `list_documents` | These read the installation's human approvals and workspace documents. Connect to that installation for those records. |
 | `submit_feedback` | The installation sends an explicitly authorized report to the maintainer inbox. Use its scoped token for this operation. |
 
-Server MCP clients can keep their installation URL, bearer token, scopes, workspace IDs, queued run polling and supported idempotency keys. When changing a client to stdio, refresh its tool schemas and adapt it to synchronous results, project names for actions, run IDs returned in receipts and the local session lifecycle. A transport retry can repeat an effect. Inspect recorded work before resubmitting a one-off program.
+Server MCP clients can keep their installation URL, bearer token, scopes, workspace IDs, queued run polling and supported idempotency keys. When changing a client to stdio, refresh its tool schemas and adapt it to synchronous results, action names and version numbers, run IDs returned in receipts and the local session lifecycle.
+
+For retriable calls, supply the same optional `idempotency_key` and arguments through either interface. A completed request returns its original result. Keys are project-wide across tools. Concurrent or interrupted requests reserve their keys before any effect. If a request has no completed receipt, inspect the project history before submitting a new key. The ignored `orgsdk/.local/requests/` directory stores private key hashes, references to session and run journals, and the results of keyed validation and isolated tests. Moving retained history carries these receipts too. A repeated call without a key can run again.

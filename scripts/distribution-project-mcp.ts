@@ -1,4 +1,6 @@
 import assert from "node:assert/strict";
+import { execFile } from "node:child_process";
+import { promisify } from "node:util";
 import { mkdir } from "node:fs/promises";
 import { join } from "node:path";
 import { Client } from "@modelcontextprotocol/client";
@@ -54,13 +56,20 @@ export async function verifyProjectMcp(
         source: "const missing: string = 42; return missing;",
       }),
     );
+    const request = {
+      idempotency_key: "packed-cell",
+      source: "const base: number = 40; return base + 2;",
+    };
+    const first = await call("execute_code", request);
     const { id } = z
       .object({ id: z.uuid(), cell: z.object({ result: z.literal(42) }) })
-      .parse(
-        await call("execute_code", {
-          source: "const base: number = 40; return base + 2;",
-        }),
-      );
+      .parse(first);
+    const retry = await promisify(execFile)(
+      process.execPath,
+      [cli, "tool", "call", "execute_code", "--input", JSON.stringify(request)],
+      { cwd: project, env, timeout: 60_000 },
+    );
+    assert.deepEqual(JSON.parse(retry.stdout), first);
     z.object({ cell: z.object({ result: z.literal(42) }) }).parse(
       await call("get_run", { id }),
     );
