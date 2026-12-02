@@ -1,5 +1,0 @@
-{
-  "type": "major",
-  "category": "changed",
-  "summary": "The OrgSDK CLI now opens with project onboarding and ships only project-local CLI and stdio MCP tools, tested actions and their local workers. Keep existing installations on their pinned 2.10 release."
-}
