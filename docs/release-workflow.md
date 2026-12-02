@@ -23,4 +23,4 @@ Version increments are lockstep for the two public packages: highest requested `
 
 ## Publication
 
-After main CI passes, publish the stable GitHub release with its tested CLI and executor tarballs and integrity manifest. This starts the npm publication workflow. Follow the [artifact and registry acceptance procedure](npm-distribution.md#release-procedure) to configure trust or retry a release. Application deployments and updates to existing installations are separate operations.
+After main CI passes, publish the stable GitHub release with its tested CLI and executor tarballs and integrity manifest. This starts the npm publication workflow. Follow the [artifact and registry acceptance procedure](npm-distribution.md#release-procedure) to configure trust or retry a release. The headless release uses the root CLI and worker build and the independently packaged executor. Existing installations stay on their qualified release. For 3.0, link the [installation transition](installation-2.10.md) in the release notes and tell 2.10.0 Studio owners to decline the 3.x installation update. Website promotion follows verified registry installation.

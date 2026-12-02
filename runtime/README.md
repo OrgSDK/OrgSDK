@@ -1,6 +1,8 @@
 # Persistent project executor
 
-The `@orgsdk/executor` npm package provides `orgsdk-executor`. Install it with `npm install -g @orgsdk/executor` for an independently managed runner. The `@orgsdk/cli` platform package already includes its local executor. Linux with Node 22.22.0+ and npm is required. Bun 1.4 remains an optional source-development runtime; installed JavaScript workers do not require Bun on PATH. Docker execution additionally requires Docker with `--mount volume-subpath` support, a built executor image, and network access to the OrgSDK application.
+For a new project, install `@orgsdk/cli` and use its included local worker. An agent can connect over stdio, save a tested action and replay it in a clone. [Use OrgSDK in your project](https://github.com/OrgSDK/OrgSDK#use-orgsdk-in-your-project)
+
+The separately published `@orgsdk/executor` provides `orgsdk-executor` for operators of independently managed HTTP runners. Keep an existing installation's qualified versions and storage. The commands below describe the independent runner. It requires Linux and Node.js 22.22.0 or newer. Docker mode also requires Docker with `--mount volume-subpath` support, a built executor image and network access to the existing installation. [Installation transition](https://github.com/OrgSDK/OrgSDK/blob/main/docs/installation-2.10.md)
 
 Create an executor identity for the chosen project in the application. Register using its token on stdin (or `EXECUTOR_TOKEN`), without placing the token in command history:
 
