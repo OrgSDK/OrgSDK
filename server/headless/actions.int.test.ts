@@ -14,6 +14,9 @@ import {
 test("a fresh caller can discover, test and execute either version after a repair", async () => {
   const project = await mkdtemp(join(tmpdir(), "orgsdk-actions-project-"));
   const fresh = await mkdtemp(join(tmpdir(), "orgsdk-actions-replay-"));
+  const state = await mkdtemp(join(tmpdir(), "orgsdk-actions-state-"));
+  const previousState = process.env.XDG_STATE_HOME;
+  process.env.XDG_STATE_HOME = state;
   try {
     const definition = {
       name: "review-label",
@@ -99,8 +102,13 @@ test("a fresh caller can discover, test and execute either version after a repai
     );
     await rejects(inspectAction(fresh, repaired.reference), /integrity check/);
   } finally {
+    if (previousState === undefined) {
+      delete process.env.XDG_STATE_HOME;
+    } else {
+      process.env.XDG_STATE_HOME = previousState;
+    }
     await Promise.all(
-      [project, fresh].map((directory) =>
+      [project, fresh, state].map((directory) =>
         rm(directory, { recursive: true, force: true }),
       ),
     );
