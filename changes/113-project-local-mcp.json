@@ -1,5 +1,0 @@
-{
-  "type": "minor",
-  "category": "added",
-  "summary": "Launch project-local tools with `orgsdk mcp --stdio` or `orgsdk tool`, reconnect to named sessions, and carry tested actions and retained run history with the project. See docs/headless.md for the tool inventory and transition from 2.9."
-}
