@@ -134,8 +134,11 @@ test("known secret values stop action publication before validation or tests", a
     );
     expect(await searchActions(project)).toEqual([]);
   } finally {
-    if (previous === undefined) delete process.env.ORGSDK_REDACT_FILE;
-    else process.env.ORGSDK_REDACT_FILE = previous;
+    if (previous === undefined) {
+      delete process.env.ORGSDK_REDACT_FILE;
+    } else {
+      process.env.ORGSDK_REDACT_FILE = previous;
+    }
     await Promise.all(
       [project, operator].map((directory) =>
         rm(directory, { recursive: true, force: true }),
