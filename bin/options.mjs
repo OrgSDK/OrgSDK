@@ -5,6 +5,10 @@ import { join, resolve } from "node:path";
 export const help = `Usage: orgsdk [command] [options]
 
 Commands:
+  package                   Find packages, pin versions or read their documentation
+  run                       Execute TypeScript once or in a named session
+  session                   Open, inspect or close a named execution session
+  action                    Save, test, find or run a versioned action
   start                     Start the platform and its local executor (default)
   server                    Start only the platform
   executor [command]        Manage a separate executor; use executor --help

@@ -6,6 +6,8 @@
         "scripts/*.ts",
         "bin/*.mjs",
         "server/tests/*.test.ts",
+        "server/headless/cli.ts",
+        "server/headless/*.test.ts",
         "e2e/*.ts",
         "server/tests/platform-contract-probe.ts",
         "server/tests/platform-http-contract.ts"
@@ -23,6 +25,8 @@
     "runtime": {
       "entry": [
         "src/cli.ts",
+        "src/headless/index.ts",
+        "src/headless/owner.ts",
         "src/supervisor.ts",
         "src/worker.ts",
         "src/isolated-worker.ts",

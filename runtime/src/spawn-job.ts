@@ -19,6 +19,7 @@ export function spawnJob(
     mode: "host" | "docker";
     name: string;
     browserSession?: boolean;
+    hostWorkspaceDirectory?: string;
   },
   stdout: "pipe" | "ignore" = "ignore",
 ) {
@@ -65,7 +66,8 @@ export function spawnJob(
           : []),
       ];
   const child = spawnProcess(command, {
-    cwd: join(directory, "workspace"),
+    cwd:
+      (host && options.hostWorkspaceDirectory) || join(directory, "workspace"),
     detached: host && process.platform !== "win32",
     env: jobEnvironment(base, directory, host),
     stdout,
