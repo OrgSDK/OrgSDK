@@ -114,3 +114,32 @@ test("a fresh caller can discover, test and execute either version after a repai
     );
   }
 }, 120_000);
+
+test("known secret values stop action publication before validation or tests", async () => {
+  const project = await mkdtemp(join(tmpdir(), "orgsdk-action-privacy-"));
+  const operator = await mkdtemp(join(tmpdir(), "orgsdk-action-operator-"));
+  const previous = process.env.ORGSDK_REDACT_FILE;
+  try {
+    const file = join(operator, "redact.json");
+    const value = "synthetic-action-credential";
+    await writeFile(file, JSON.stringify([value]), { mode: 0o600 });
+    process.env.ORGSDK_REDACT_FILE = file;
+    const path = join(project, "definition.json");
+    await writeFile(path, JSON.stringify({ name: value }));
+    await rejects(
+      saveAction(project, path),
+      new Error(
+        "The submission contains a protected value and cannot be recorded.",
+      ),
+    );
+    expect(await searchActions(project)).toEqual([]);
+  } finally {
+    if (previous === undefined) delete process.env.ORGSDK_REDACT_FILE;
+    else process.env.ORGSDK_REDACT_FILE = previous;
+    await Promise.all(
+      [project, operator].map((directory) =>
+        rm(directory, { recursive: true, force: true }),
+      ),
+    );
+  }
+});

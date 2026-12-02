@@ -1,4 +1,9 @@
-import type { CellReply, SessionHistory } from "../sessions/types";
+import type {
+  CellReply,
+  CellRecord,
+  SessionEvent,
+  SessionHistory,
+} from "../sessions/types";
 
 /** Published fields consumed by the local runtime. Extra catalogue metadata stays with the project lock. */
 export interface HeadlessPackage {
@@ -15,6 +20,11 @@ export interface HeadlessPackage {
 export interface HeadlessCode {
   source: string;
   session?: string | undefined;
+  cellId?: string | undefined;
+  generation?: number | undefined;
+  expectedSequence?: number | undefined;
+  after?: number | undefined;
+  actionVersionId?: string | undefined;
   inputs?: Record<string, unknown> | undefined;
   executionSource?: string | undefined;
   outputSchema?: Record<string, unknown> | undefined;
@@ -31,7 +41,31 @@ export interface HeadlessSdk {
   }[];
 }
 
+export interface HeadlessRun {
+  sessionId: string;
+  configurationRevision: string;
+  cell: CellRecord;
+  events: SessionEvent[];
+}
+
 export interface HeadlessRuntime {
+  assertRecordable(project: string, value: unknown): Promise<void>;
+  validateCell(
+    source: string,
+    sdk: HeadlessSdk & { declarations: string },
+  ): { valid: boolean; diagnostics: NonNullable<CellRecord["diagnostics"]> };
+  packageRevision(packages: HeadlessPackage[]): string;
+  listRuns(project: string): Promise<
+    {
+      sessionId: string;
+      id: string;
+      status: CellRecord["status"];
+      startedAt: string;
+      finishedAt?: string | undefined;
+    }[]
+  >;
+  getRun(project: string, id: string): Promise<HeadlessRun>;
+  cancelRun(project: string, id: string): Promise<HeadlessRun>;
   sdkForPins(packages: HeadlessPackage[]): HeadlessSdk;
   openSession(
     project: string,

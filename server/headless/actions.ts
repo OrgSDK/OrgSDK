@@ -19,9 +19,12 @@ import { readPackagePins, type PackagePin } from "./packages";
 export const inspectAction = readVersion;
 
 export async function saveAction(project: string, definitionPath: string) {
-  const definition = definitionSchema.parse(
-    JSON.parse(await readFile(definitionPath, "utf8")),
-  );
+  const text = await readFile(definitionPath, "utf8");
+  const { assertRecordable } = await loadHeadlessRuntime();
+  await assertRecordable(project, text);
+  const raw: unknown = JSON.parse(text);
+  await assertRecordable(project, raw);
+  const definition = definitionSchema.parse(raw);
   const source = sourceText(
     await readFile(resolve(dirname(definitionPath), definition.source), "utf8"),
   );
@@ -34,6 +37,8 @@ export async function saveActionSource(
   pins?: PackagePin[],
   promotion?: ActionContent["promotion"],
 ) {
+  const { assertRecordable } = await loadHeadlessRuntime();
+  await assertRecordable(project, input);
   const definition = definitionSchema.parse(input);
   const content: ActionContent = {
     ...definition,
@@ -43,7 +48,9 @@ export async function saveActionSource(
     packages: pins ?? (await readPackagePins(project)),
     cases: normalizedCases(definition),
   };
+  await assertRecordable(project, content);
   const tests = await testContent(content);
+  await assertRecordable(project, tests);
   if (!tests.passed) {
     throw new Error(
       `Action was not saved. Isolated tests failed: ${JSON.stringify(tests)}`,
@@ -86,7 +93,11 @@ export async function searchActions(project: string, query = "") {
 
 export async function testAction(project: string, reference: string) {
   const version = await readVersion(project, reference);
-  return { reference, digest: version.digest, ...(await testContent(version)) };
+  const { assertRecordable } = await loadHeadlessRuntime();
+  await assertRecordable(project, version);
+  const tests = await testContent(version);
+  await assertRecordable(project, tests);
+  return { reference, digest: version.digest, ...tests };
 }
 
 export async function runAction(
@@ -100,6 +111,8 @@ export async function runAction(
   >,
 ) {
   const version = await readVersion(project, reference);
+  const { assertRecordable, executeCode } = await loadHeadlessRuntime();
+  await assertRecordable(project, { version, inputs });
   const parameters = jsonValue(inputs, "Inputs");
   validateContract(version.input_schema, parameters);
   if (
@@ -110,7 +123,6 @@ export async function runAction(
       `${reference} has execution mode ${version.execution.mode}. ${session ? "Omit" : "Supply"} a named session.`,
     );
   }
-  const { executeCode } = await loadHeadlessRuntime();
   const reply = await executeCode(project, {
     source: version.source,
     actionVersionId: `${reference}:${version.digest}`,

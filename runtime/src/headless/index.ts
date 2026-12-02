@@ -1,18 +1,23 @@
 import { fork } from "node:child_process";
-import { readFile } from "node:fs/promises";
 import { resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import type { CellReply, SessionHistory } from "../sessions/types";
-import { SessionJournal } from "../sessions/journal";
-import { isTerminal, recoverHistory } from "../sessions/records";
-import { SessionEvents } from "../sessions/events";
-import { sessionLimits } from "../sessions/configuration";
-import { SessionRedactor } from "../sessions/redaction";
+import {
+  disconnected,
+  getRun,
+  inspectSession,
+  runCell,
+  sessionAddress,
+} from "./history";
 import { packageRevision } from "./packages";
 import { sessionPaths } from "./paths";
 import { request, unwrap } from "./protocol";
 import type { HeadlessCode, HeadlessPackage } from "./contracts";
-export { sdkForPins } from "./packages";
+export { getRun, listRuns, inspectSession } from "./history";
+import { assertRecordable } from "./privacy";
+export { assertRecordable } from "./privacy";
+export { packageRevision, sdkForPins } from "./packages";
+export { validateCell } from "./validation";
 
 async function start<T>(
   project: string,
@@ -20,6 +25,7 @@ async function start<T>(
   packages: HeadlessPackage[],
   oneOff?: HeadlessCode,
 ): Promise<T> {
+  await assertRecordable(project, { name, packages, oneOff });
   await sessionPaths(project, name);
   const extension = import.meta.url.endsWith(".ts") ? "ts" : "js";
   const worker = fileURLToPath(
@@ -32,6 +38,7 @@ async function start<T>(
     "PATH",
     "HOME",
     "XDG_STATE_HOME",
+    "ORGSDK_REDACT_FILE",
     "LANG",
     "LC_ALL",
     "DISPLAY",
@@ -86,61 +93,20 @@ export function openSession(
   return start<SessionHistory>(project, name, packages);
 }
 
-function disconnected(error: unknown) {
-  return (
-    error instanceof Error &&
-    "code" in error &&
-    ["ENOENT", "ECONNREFUSED"].includes(String(error.code))
-  );
-}
-
-export async function inspectSession(
-  project: string,
-  name: string,
-): Promise<SessionHistory> {
-  const paths = await sessionPaths(project, name);
-  try {
-    return await request(paths.socket, { operation: "inspect" });
-  } catch (error) {
-    if (!disconnected(error)) throw error;
-  }
-  const id = await readFile(paths.latest, "utf8").catch((error: unknown) => {
-    if (
-      disconnected(error) &&
-      /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/.test(name)
-    )
-      return name;
-    if (disconnected(error))
-      throw new Error(`Unknown session '${name}'. Open a named session first.`);
-    throw error;
-  });
-  const history = await new SessionJournal(paths.history).load(id);
-  if (id !== name && !isTerminal(history.status)) {
-    recoverHistory(
-      new SessionEvents(
-        history,
-        sessionLimits({ historyDirectory: paths.history }),
-        new SessionRedactor(),
-      ),
-    );
-  }
-  return history;
-}
-
 export async function closeSession(
   project: string,
   name: string,
 ): Promise<SessionHistory> {
-  const paths = await sessionPaths(project, name);
+  const { socket } = await sessionAddress(project, name);
   try {
-    return await request(paths.socket, { operation: "close" });
+    const current = await request<SessionHistory>(socket, {
+      operation: "close",
+    });
+    current.cells = current.cells.map((cell) => runCell(current.id, cell));
+    return current;
   } catch (error) {
     if (!disconnected(error)) throw error;
-    const history = await inspectSession(project, name);
-    if (!isTerminal(history.status)) {
-      throw new Error("Close the live session using its name.");
-    }
-    return history;
+    return inspectSession(project, name);
   }
 }
 
@@ -151,13 +117,25 @@ export async function executeCode(
   const packages = code.packages ?? [];
   if (!code.session) {
     const { packages: _pins, ...oneOff } = code;
-    return start<CellReply>(project, crypto.randomUUID(), packages, oneOff);
+    const reply = await start<CellReply>(
+      project,
+      crypto.randomUUID(),
+      packages,
+      oneOff,
+    );
+    return { ...reply, cell: runCell(reply.sessionId, reply.cell) };
   }
+  await assertRecordable(project, code);
   const name = code.session;
-  const paths = await sessionPaths(project, name);
+  const { socket } = await sessionAddress(project, name);
   try {
-    return await request(paths.socket, {
+    const reply = await request<CellReply>(socket, {
       operation: "execute",
+      cellId: code.cellId,
+      generation: code.generation,
+      expectedSequence: code.expectedSequence,
+      after: code.after,
+      actionVersionId: code.actionVersionId,
       revision:
         code.packages === undefined ? undefined : packageRevision(packages),
       source: code.source,
@@ -165,6 +143,7 @@ export async function executeCode(
       inputs: code.inputs,
       outputSchema: code.outputSchema,
     });
+    return { ...reply, cell: runCell(reply.sessionId, reply.cell) };
   } catch (error) {
     if (disconnected(error))
       throw new Error(
@@ -172,4 +151,12 @@ export async function executeCode(
       );
     throw error;
   }
+}
+
+export async function cancelRun(project: string, id: string) {
+  const run = await getRun(project, id);
+  if (run.cell.status !== "running") return run;
+  const { socket } = await sessionAddress(project, run.sessionId);
+  await request(socket, { operation: "cancel", cellId: run.cell.id });
+  return getRun(project, id);
 }
