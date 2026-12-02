@@ -2,6 +2,7 @@ import { z } from "zod";
 import { releaseSchema } from "../plugins/catalog-schemas";
 import { librarySearchInput } from "../plugins/library-search";
 import { localTool } from "./local-tool";
+import { localExecution } from "./package-requirements";
 import {
   checkPackageUpdates,
   packageDocs,
@@ -15,7 +16,7 @@ const { slug, version } = releaseSchema.shape;
 export const packageTools = [
   localTool(
     "search_plugin_library",
-    "Find published packages by the job you want to do. Read setup requirements, availability and documentation links.",
+    "Find published packages by the job you want to do. Check local_execution for installation-only prerequisites before selecting a release.",
     librarySearchInput,
     async (_project, { query, limit }) => searchPackages(query, limit),
   ),
@@ -29,6 +30,7 @@ export const packageTools = [
         version: pin.version,
         description: pin.description,
         enabled: true,
+        local_execution: localExecution(pin),
       })),
   ),
   localTool(
@@ -43,6 +45,7 @@ export const packageTools = [
         description: pin.description,
         auth: pin.auth,
         configuration_schema: pin.configuration_schema,
+        local_execution: localExecution(pin),
       })),
   ),
   localTool(

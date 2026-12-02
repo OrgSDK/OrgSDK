@@ -116,8 +116,7 @@ export async function loadPlugin(
     throw new Error(
       "Reconnect this credential using your own OAuth application; the former first-party relay is retired",
     );
-  const context = {
-    ...snapshotContext(plugin, secret),
+  const policy = {
     ...(plugin.shell_policy_id &&
     plugin.slug === "shell" &&
     plugin.distribution === "external"
@@ -130,6 +129,32 @@ export async function loadPlugin(
         }
       : {}),
   };
+  return loadSnapshot(plugin, file, secret, policy);
+}
+
+/** Local packages never receive a platform credential, configuration mutation or shell approval. */
+export async function loadLocalPlugin(plugin: Plugin, agentId: string) {
+  if (
+    plugin.distribution !== "external" ||
+    plugin.credential_id ||
+    plugin.shell_policy_id ||
+    plugin.slug === "shell"
+  ) {
+    throw new Error(
+      "This plugin needs credentials or approval from an installation.",
+    );
+  }
+  const file = await installPlugin(plugin, agentId);
+  return loadSnapshot(plugin, file, undefined, {});
+}
+
+async function loadSnapshot(
+  plugin: Plugin,
+  file: string,
+  secret: Record<string, unknown> | undefined,
+  policy: { shellPolicy?: ReturnType<typeof shellPolicy> },
+): Promise<SandboxFunction[]> {
+  const context = { ...snapshotContext(plugin, secret), ...policy };
   const exports = await importPluginModule(
     file,
     plugin.distribution !== "external",

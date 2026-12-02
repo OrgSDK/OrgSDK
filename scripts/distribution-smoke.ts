@@ -1,47 +1,39 @@
-import { verifyProjectMcp } from "./distribution-project-mcp";
-import { verifyPackagedHeadless } from "./distribution-headless";
-import { verifyStudioDistribution } from "./verify-studio-distribution";
-import { verifyPackagedMcp } from "./distribution-mcp.ts";
-import { verifyThirdPartyNotices } from "./verify-third-party-notices";
 import assert from "node:assert/strict";
-import { mkdir, mkdtemp, readFile, rm, symlink } from "node:fs/promises";
+import { execFile } from "node:child_process";
+import {
+  mkdir,
+  mkdtemp,
+  readdir,
+  readFile,
+  rm,
+  symlink,
+} from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
-import { randomUUID } from "node:crypto";
-import { setTimeout as sleep } from "node:timers/promises";
+import { promisify } from "node:util";
 import { z } from "zod";
-import {
-  api,
-  availablePort,
-  command,
-  runSchema,
-  startInstallation,
-  waitForRun,
-} from "./distribution-fixture.ts";
+import { verifyPackagedHeadless } from "./distribution-headless";
+import { verifyLocalPackage } from "./distribution-package";
+import { verifyProjectMcp } from "./distribution-project-mcp";
+import { verifyThirdPartyNotices } from "./verify-third-party-notices";
+import { checkReleasedWorkers } from "./headless-processes";
 
-const packageSource = process.argv[2];
-assert(
-  packageSource,
-  "Usage: npm run test:distribution -- PACKAGE.tgz | @orgsdk/cli@VERSION",
-);
-const packageSpec = packageSource.startsWith("@orgsdk/cli@")
-  ? packageSource
-  : resolve(packageSource);
+const exec = promisify(execFile);
+const source = process.argv[2];
+assert(source, "Pass a CLI tarball path or @orgsdk/cli@VERSION.");
+const packageSpec = source.startsWith("@orgsdk/cli@")
+  ? source
+  : resolve(source);
 const runtime = process.versions.bun ? "bun" : "node";
 assert.equal(runtime, process.env.ORGSDK_TEST_RUNTIME ?? runtime);
-console.log(
-  `Testing packed platform with ${runtime} ${process.versions[runtime]}`,
-);
 const directory = await mkdtemp(join(tmpdir(), "orgsdk-npm-acceptance-"));
-let installation: Awaited<ReturnType<typeof startInstallation>> | undefined;
 
 try {
   const installed = join(directory, "installed");
   const runtimePath = join(directory, `${runtime}-only`);
-  await mkdir(installed);
   await mkdir(runtimePath);
   await symlink(process.execPath, join(runtimePath, runtime));
-  await command(
+  await exec(
     "npm",
     [
       "install",
@@ -52,247 +44,67 @@ try {
       "--omit=dev",
       packageSpec,
     ],
-    directory,
-  ).success();
-  await verifyThirdPartyNotices(
-    join(installed, "node_modules/@orgsdk/cli/dist/THIRD_PARTY_NOTICES.txt"),
+    { cwd: directory },
   );
-  const cli = join(installed, "node_modules/@orgsdk/cli/bin/orgsdk.mjs");
-  const minimalEnv = { PATH: runtimePath, HOME: directory };
-  assert.match(
-    await command(
-      process.execPath,
-      [cli, "--help"],
-      directory,
-      minimalEnv,
-    ).success(),
-    /start/,
-  );
+  const pkg = join(installed, "node_modules/@orgsdk/cli");
   const manifest = z
-    .object({ name: z.literal("@orgsdk/cli"), version: z.string() })
-    .parse(
-      JSON.parse(
-        await readFile(
-          join(installed, "node_modules/@orgsdk/cli/package.json"),
-          "utf8",
-        ),
-      ),
-    );
-  for (const args of [["--version"], ["executor", "--version"]]) {
-    const output = await command(
-      process.execPath,
-      [cli, ...args],
-      directory,
-      minimalEnv,
-    ).success();
-    assert.equal(output, `${manifest.version}\n`);
-  }
-  console.log(
-    `Installed ${manifest.name}@${manifest.version} from ${packageSpec}`,
-  );
-  await verifyProjectMcp(cli, directory, minimalEnv);
-  await verifyPackagedHeadless(cli, directory, minimalEnv);
-  const port = await availablePort();
-  installation = await startInstallation(cli, directory, port, runtimePath);
-  assert.equal(
-    (await fetch(`${installation.origin}/third-party-licenses/zod.txt`)).status,
-    404,
-    "Legacy license assets remain in the npm release",
-  );
-  let rpc = api(installation.origin);
-  const health = z
-    .object({ runtime: z.string() })
-    .parse(await rpc("system.health"));
-  assert.equal(
-    health.runtime,
-    runtime,
-    "Platform must use the selected runtime",
-  );
-  for (const path of ["/studio/approve/", "/setup/", "/accounts/login/"]) {
-    const asset: Response = await fetch(`${installation.origin}${path}`);
-    assert.equal(asset.status, 200, `Missing package asset: ${path}`);
-    assert((await asset.arrayBuffer()).byteLength > 100);
-  }
-  await verifyStudioDistribution(installation.origin);
-  await rpc("auth.setupStatus");
-  const password = "A-strong-package-test-password-123";
-  await rpc(
-    "auth.setup",
-    {
-      domain: "127.0.0.1",
-      workspace_name: `Packed ${runtime} installation`,
-      username: "package-owner",
-      email: "owner@example.test",
-      password1: password,
-      password2: password,
-      project_name: "Persistent package project",
-    },
-    true,
-  );
-  await rpc("auth.login", { email: "owner@example.test", password }, true);
-  const project = z
-    .object({ results: z.array(z.object({ id: z.string() })) })
-    .parse(await rpc("projects.list")).results[0];
-  assert(project);
-  async function execute(source: string) {
-    const queued = runSchema.parse(
-      await rpc(
-        "runs.create",
-        {
-          project: project?.id,
-          operation: "code",
-          source,
-          inputs: {},
-          idempotency_key: randomUUID(),
-        },
-        true,
-      ),
-    );
-    return waitForRun(rpc, queued.id);
-  }
-  const written = await execute(
-    'await writeFile("npm-proof.txt", "persistent execution"); return 6 * 7;',
-  );
-  assert.deepEqual(written.output, { result: 42 });
-  const validation = runSchema.parse(
-    await rpc(
-      "actions.validateCode",
-      {
-        project: project.id,
-        source: "return 42;",
-        idempotency_key: randomUUID(),
-      },
-      true,
-    ),
-  );
-  await waitForRun(rpc, validation.id);
-  const action = z.object({ id: z.string() }).parse(
-    await rpc(
-      "actions.create",
-      {
-        project: project.id,
-        name: "Packaged answer",
-      },
-      true,
-    ),
-  );
-  await rpc(
-    "actions.createVersion",
-    { id: action.id, source: "return 42;" },
-    true,
-  );
-  await rpc(
-    "actions.saveTests",
-    {
-      id: action.id,
-      version: 1,
-      cases: [{ name: "answer", inputs: {}, expected: 42 }],
-    },
-    true,
-  );
-  const tests = runSchema.parse(
-    await rpc(
-      "actions.runTests",
-      {
-        id: action.id,
-        version: 1,
-        suite_revision: 1,
-        idempotency_key: randomUUID(),
-      },
-      true,
-    ),
-  );
-  await waitForRun(rpc, tests.id);
-  const queuedAction = runSchema.parse(
-    await rpc(
-      "runs.create",
-      {
-        project: project.id,
-        operation: "action",
-        action: action.id,
-        version: 1,
-        inputs: {},
-        idempotency_key: randomUUID(),
-      },
-      true,
-    ),
-  );
-  assert.deepEqual((await waitForRun(rpc, queuedAction.id)).output, {
-    result: 42,
-  });
-  await verifyPackagedMcp(rpc, project.id);
-  const keyBefore = await readFile(join(directory, "data/encryption.key"));
-  const stoppedOrigin = installation.origin;
-  await installation.stop();
-  installation = undefined;
-  await assert.rejects(
-    fetch(`${stoppedOrigin}/trpc/system.health`, {
-      signal: AbortSignal.timeout(1000),
-    }),
-  );
-  const dataEnv = { ...minimalEnv, ORGSDK_DATA_DIR: join(directory, "data") };
-  await command(
-    process.execPath,
-    [cli, "migrate"],
-    directory,
-    dataEnv,
-  ).success();
-  await command(
-    process.execPath,
-    [cli, "backup", join(directory, "backup.sqlite3")],
-    directory,
-    dataEnv,
-  ).success();
-  installation = await startInstallation(cli, directory, port, runtimePath);
-  rpc = api(installation.origin);
-  await verifyStudioDistribution(installation.origin);
-  await rpc("auth.setupStatus");
-  await rpc("auth.login", { email: "owner@example.test", password }, true);
-  assert.deepEqual(
-    await readFile(join(directory, "data/encryption.key")),
-    keyBefore,
-  );
-  assert.deepEqual(
-    (await execute('return await readFile("npm-proof.txt");')).output,
-    { result: "persistent execution" },
-  );
-  const cancelled = runSchema.parse(
-    await rpc(
-      "runs.create",
-      {
-        project: project.id,
-        operation: "code",
-        source: 'await requestApproval("Cancel the package test"); return 1;',
-        inputs: {},
-        idempotency_key: randomUUID(),
-      },
-      true,
-    ),
-  );
-  let executing = false;
-  for (let attempt = 0; attempt < 100; attempt++) {
-    const current = runSchema.parse(
-      await rpc("runs.get", { id: cancelled.id }),
-    );
-    if (current.status === "waiting_approval") {
-      executing = true;
-      break;
-    }
-    await sleep(100);
-  }
+    .object({
+      name: z.literal("@orgsdk/cli"),
+      version: z.string(),
+      dependencies: z.record(z.string(), z.string()),
+    })
+    .parse(JSON.parse(await readFile(join(pkg, "package.json"), "utf8")));
+  assert.deepEqual(Object.keys(manifest.dependencies).sort(), [
+    "@modelcontextprotocol/server",
+    "ajv",
+    "pino",
+    "typescript",
+    "zod",
+  ]);
+  assert.deepEqual((await readdir(join(pkg, "dist"))).sort(), [
+    "THIRD_PARTY_NOTICES.txt",
+    "launcher",
+    "runtime",
+  ]);
+  assert.deepEqual(await readdir(join(pkg, "bin")), ["orgsdk.mjs"]);
+  const entries = await readdir(join(pkg, "dist/runtime"));
   assert(
-    executing,
-    "The executor must claim the run before cancellation is tested.",
+    !entries.some((entry) =>
+      /supervisor|register|^cli\.js|^runner\.js/.test(entry),
+    ),
   );
-  await rpc("runs.cancel", { id: cancelled.id }, true);
-  await waitForRun(rpc, cancelled.id, "cancelled");
+  await verifyThirdPartyNotices(join(pkg, "dist/THIRD_PARTY_NOTICES.txt"));
+  const cli = join(pkg, "bin/orgsdk.mjs");
+  const project = join(directory, "first-project");
+  await mkdir(project);
+  const env = {
+    PATH: runtimePath,
+    HOME: directory,
+    ORGSDK_DATA_DIR: join(directory, "installation"),
+  };
+  const options = { cwd: project, env, timeout: 3000 };
+  const bare = await exec(process.execPath, [cli], options);
+  assert.match(bare.stdout, /orgsdk tool call list_projects/);
+  assert.equal(
+    bare.stdout,
+    (await exec(process.execPath, [cli, "--help"], options)).stdout,
+  );
+  assert.equal(
+    (await exec(process.execPath, [cli, "--version"], options)).stdout.trim(),
+    manifest.version,
+  );
+  assert.deepEqual(await readdir(project), []);
+  assert(!(await readdir(directory)).includes("installation"));
   console.log(
-    `Packed ${runtime}-only installation passed: setup, login, assets, code, validation, action tests, action execution, persistent files, restart, migration, backup, cancellation and shutdown.`,
+    `Installed ${manifest.name}@${manifest.version} from ${packageSpec} with ${runtime} ${process.versions[runtime]}.`,
   );
-} catch (error) {
-  console.error(installation?.output());
-  throw error;
+  await verifyProjectMcp(cli, directory, env);
+  await verifyPackagedHeadless(cli, directory, env);
+  await verifyLocalPackage(cli, directory, env);
+  await checkReleasedWorkers(pkg);
+  console.log(
+    "Session workers used no TCP listening port and exited on close.",
+  );
 } finally {
-  await installation?.stop();
   await rm(directory, { recursive: true, force: true });
 }

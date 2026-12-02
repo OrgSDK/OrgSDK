@@ -1,4 +1,4 @@
-import { readdir } from "node:fs/promises";
+import { readdir, stat } from "node:fs/promises";
 import { join, resolve } from "node:path";
 
 const suite = process.argv[2];
@@ -27,7 +27,23 @@ async function tests(directory: string): Promise<string[]> {
   }
   return files;
 }
-const files = (await Promise.all(roots.map(tests))).flat().sort();
+const files = (
+  await Promise.all(
+    roots.map(async (root) => {
+      if ((await stat(root)).isDirectory()) {
+        return tests(root);
+      }
+      if (!/\.test\.(ts|mjs)$/.test(root)) {
+        throw new Error(`Expected a test file: ${root}`);
+      }
+      return root.includes(".int.test.") === (suite === "integration")
+        ? [resolve(root)]
+        : [];
+    }),
+  )
+)
+  .flat()
+  .sort();
 if (files.length === 0) {
   throw new Error(`No ${suite} tests found in ${roots.join(", ")}`);
 }

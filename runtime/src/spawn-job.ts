@@ -19,6 +19,7 @@ export function spawnJob(
     mode: "host" | "docker";
     name: string;
     browserSession?: boolean;
+    localPlugin?: boolean;
     hostWorkspaceDirectory?: string;
   },
   stdout: "pipe" | "ignore" = "ignore",
@@ -28,7 +29,11 @@ export function spawnJob(
   const command = host
     ? workerCommand(
         import.meta.url,
-        options.browserSession ? "./session-browser-worker" : "./worker",
+        options.browserSession
+          ? "./session-browser-worker"
+          : options.localPlugin
+            ? "./local-plugin-worker"
+            : "./worker",
       )
     : [
         "docker",

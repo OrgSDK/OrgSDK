@@ -1,13 +1,14 @@
 import assert from "node:assert/strict";
 import { execFile } from "node:child_process";
 import { mkdir, writeFile } from "node:fs/promises";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
+import { checkSessionWorkers } from "./headless-processes";
 import { promisify } from "node:util";
 import { z } from "zod";
 
 const exec = promisify(execFile);
 
-// Exercise the installed entry point in separate processes before starting the platform.
+// Exercise the installed entry point in separate processes with a fresh project.
 export async function verifyPackagedHeadless(
   cli: string,
   directory: string,
@@ -78,6 +79,7 @@ export async function verifyPackagedHeadless(
     const { cell } = z
       .object({ cell: z.object({ result: z.literal(42) }) })
       .parse(await run("run", "--session", session, "--file", "continue.ts"));
+    await checkSessionWorkers(dirname(dirname(cli)));
     assert.equal(
       replay.parse(
         await run(
