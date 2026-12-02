@@ -1,4 +1,6 @@
-# Iterate on a browser workflow and save an action
+# Browser sessions on a server-backed installation
+
+For a project opened directly in a harness, follow the [project-local browser walkthrough](headless.md#find-a-browser-package). The workflow below uses the installation’s remote MCP plugin, authentication and executor grants.
 
 An external MCP client can keep a TypeScript session on a project runner while it inspects a live browser. Each cell can use variables and helpers from earlier cells. When the route works, save a self-contained version as an action and run it with new inputs.
 
