@@ -15,7 +15,7 @@ Dependent work can follow after its prerequisite merges. Keep the remaining work
 
 1. Run `npm run release:plan` on current `develop` to review the accumulated changes and suggested version.
 2. Start a branch such as `codex/prepare-release` from current `origin/develop`, then run `npm run release:prepare`. This updates the CLI and executor manifests and lockfiles, writes a versioned section in `CHANGELOG.md`, and removes the consumed fragments. It does not commit, tag, push or publish anything.
-3. Review and edit the generated notes for clarity and upgrade guidance, run the repository checks, and open a release-preparation PR to `develop`. This PR needs no new fragment: its increased version and completed changelog are validated instead.
+3. Review and edit the generated notes for clarity and upgrade guidance. The READMEs published on npm link to versioned guides on GitHub. Update those links when a release changes the instructions readers need. Run the repository checks, and open a release-preparation PR to `develop`. This PR needs no new fragment: its increased version and completed changelog are validated instead.
 4. After review and merge, open the release PR **from `develop` to `main`**. CI requires an increased version, a matching changelog section and no pending fragments. New work added during release review requires preparing those notes again before promotion.
 5. Review and explicitly approve the release PR. Use a **merge commit** for `develop` → `main`, preserving the integration history. Do not squash this promotion. Keep the long-lived `develop` branch; merge `main` back into `develop` through a PR when it has changes missing from `develop`.
 

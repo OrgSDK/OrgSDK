@@ -24,6 +24,20 @@ npm run test:distribution -- "./$archive"
 
 Plain `npm pack` runs the same npm build through `prepack`. The CLI archive includes the launcher, local runtime, package documentation, license and generated notices. The [independent executor package](../runtime/README.md) follows its own build. It is unnecessary for project CLI or stdio use.
 
+## What the installed CLI uses
+
+The launcher and worker bundles import five external packages at runtime. Installation therefore retains each npm package's own license and notices. The tarball also carries the OrgSDK license, the worker's origin and modification record, and generated third-party notices.
+
+| Dependency | Why a local run uses it |
+| --- | --- |
+| `typescript` | Type-checks and transpiles submitted TypeScript, constructs SDK declarations and produces diagnostics when a session cell or action fails validation. |
+| `@modelcontextprotocol/server` | Registers project tools, negotiates MCP and serves them on stdio. Its `@modelcontextprotocol/core` dependency supplies the shared protocol schemas. The client library is used in contributor verification. |
+| `zod` | Parses command and tool arguments, project pins, session messages and saved action records. Project code also uses it to declare typed inputs with `defineParams`. |
+| `ajv` | Validates JSON Schema contracts for action inputs and outputs. Its dependencies implement schema traversal, URI resolution, generated validator loading and value equality. |
+| `pino` | The isolated worker's retained execution engine uses this logger for diagnostics on stderr. Its transitive packages provide log serialization, redaction, transports and buffered writes. |
+
+The independent executor retains its own dependency tree. Its registration, supervisor and packager are outside the CLI archive. Only project-local worker entry points and their shared modules ship with the CLI. esbuild and the MCP client remain development dependencies of the CLI.
+
 ## Verification
 
 From a clean Linux host use `npm run test:distribution -- @orgsdk/cli@VERSION`, replacing `VERSION` with the published version, to exercise the registry artifact. Check that bare `orgsdk` gives the first step and exits, that stdio and CLI find the same project, and that a named session can save and replay a tested action. A session stays available between harness connections until explicitly closed. Finishing the check must release its workers and leave no platform TCP listener.

@@ -1,8 +1,8 @@
 # Persistent project executor
 
-For a new project, install `@orgsdk/cli` and use its included local worker. An agent can connect over stdio, save a tested action and replay it in a clone. [Use OrgSDK in your project](https://github.com/OrgSDK/OrgSDK#use-orgsdk-in-your-project)
+For a new project, install `@orgsdk/cli` and use its included local worker. An agent can connect over stdio, save a tested action and replay it in a clone. [Use OrgSDK in your project](https://github.com/OrgSDK/OrgSDK/blob/v3.0.0/README.md#use-orgsdk-in-your-project)
 
-The separately published `@orgsdk/executor` provides `orgsdk-executor` for operators of independently managed HTTP runners. Keep an existing installation's qualified versions and storage. The commands below describe the independent runner. It requires Linux and Node.js 22.22.0 or newer. Docker mode also requires Docker with `--mount volume-subpath` support, a built executor image and network access to the existing installation. [Installation transition](https://github.com/OrgSDK/OrgSDK/blob/main/docs/installation-2.10.md)
+The separately published `@orgsdk/executor` provides `orgsdk-executor` for operators of independently managed HTTP runners. Keep an existing installation's qualified versions and storage. The commands below describe the independent runner. It requires Linux and Node.js 22.22.0 or newer. Docker mode also requires Docker with `--mount volume-subpath` support, a built executor image and network access to the existing installation. [Installation transition](https://github.com/OrgSDK/OrgSDK/blob/v3.0.0/docs/installation-2.10.md)
 
 Create an executor identity for the chosen project in the application. Register using its token on stdin (or `EXECUTOR_TOKEN`), without placing the token in command history:
 
@@ -20,7 +20,7 @@ Use `start --mode host` explicitly to run child jobs using the current OS accoun
 
 Project workspace files and installed plugin releases survive runs. No run cleanup deletes the agent folder. Plugins install under `agents/<id>/plugins/<slug>/<sha256>/plugin.mjs`; historical pinned versions remain available to retries. Current enabled configuration is fetched before each claim. External clients own reasoning and coordination. The runtime executes action, code, validation and test jobs only; built-in chat and reasoning delegation are retired. Existing `agents/<id>` storage paths and `--agent` install arguments identify retained project IDs.
 
-[Execution sessions](src/sessions/README.md) keep successive cells in one live worker, with stable session IDs, cursor-based events and retained history after close or expiry. The executor advertises session support during registration and handles authenticated session commands in its project job loop.
+[Execution sessions](https://github.com/OrgSDK/OrgSDK/blob/v3.0.0/runtime/src/sessions/README.md) keep successive cells in one live worker, with stable session IDs, cursor-based events and retained history after close or expiry. The executor advertises session support during registration and handles authenticated session commands in its project job loop.
 
 ## External plugins
 
@@ -126,4 +126,4 @@ Use `--catalog /path/releases.json --bundle-root /path/bundles` before publicati
 
 `ORGSDK_SERVER_URL` is the executor's application base URL. Point it at the application server, for example `http://127.0.0.1:8080`. The server binary does not include or start the executor. Separately managed executors must configure `ORGSDK_SERVER_URL` when upgrading; the platform CLI and managed development command supply it automatically.
 
-Protocol 4 adds project-owned remote MCP discovery and execution over Streamable HTTP or legacy HTTP/SSE. Connections and reviewed tool schemas are supplied in immutable jobs; authentication headers are retrieved using run-scoped credentials. Each run owns and closes its connections. No stdio servers are launched. See the platform [remote MCP guide](../docs/remote-mcp.md).
+Protocol 4 adds project-owned remote MCP discovery and execution over Streamable HTTP or legacy HTTP/SSE. Connections and reviewed tool schemas are supplied in immutable jobs; authentication headers are retrieved using run-scoped credentials. Each run owns and closes its connections. No stdio servers are launched. See the platform [remote MCP guide](https://github.com/OrgSDK/OrgSDK/blob/v2.10.0/docs/remote-mcp.md).
