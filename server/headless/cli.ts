@@ -240,7 +240,7 @@ export async function headless(argv: string[]) {
   try {
     if (
       group !== "run" &&
-      args[0] &&
+      args[0] !== undefined &&
       !isHelp(args[0]) &&
       !subcommands[group].includes(args[0])
     ) {
