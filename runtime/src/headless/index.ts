@@ -74,6 +74,7 @@ async function start<T>(
     });
     child.once("message", (message) => {
       clearTimeout(timer);
+      if (child.connected) child.disconnect();
       child.unref();
       try {
         accept(unwrap<T>(message));

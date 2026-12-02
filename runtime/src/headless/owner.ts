@@ -24,6 +24,15 @@ function reserveName(path: string, name: string) {
   }
 }
 
+async function sendReply(message: { value: unknown } | { error: string }) {
+  if (!process.connected) return;
+  // The parent disconnects only after receiving the complete reply. Node can
+  // otherwise close the IPC channel while a large cell result is still queued.
+  const received = once(process, "disconnect");
+  process.send!(message);
+  await received;
+}
+
 async function serve(message: unknown) {
   const { project, name, packages, oneOff } = startSchema.parse(message);
   const privacy = protectRecords(await privateValues(project));
@@ -88,7 +97,7 @@ async function serve(message: unknown) {
       } finally {
         await environment.close();
       }
-      if (process.connected) process.send!({ value: result });
+      await sendReply({ value: result });
     } else {
       const temporary = paths.latest + "." + crypto.randomUUID() + ".tmp";
       try {
@@ -102,9 +111,8 @@ async function serve(message: unknown) {
       }
       if (!process.connected) return;
       process.removeListener("disconnect", stop);
-      process.send!({ value: environment.session });
+      await sendReply({ value: environment.session });
     }
-    if (process.connected) process.disconnect!();
     await closed;
   } finally {
     process.removeListener("disconnect", stop);
@@ -119,11 +127,8 @@ async function serve(message: unknown) {
 
 process.umask(0o077);
 process.once("message", (message) => {
-  void serve(message).catch((error) => {
-    if (process.connected) {
-      process.send!({ error: errorText(error) });
-      process.disconnect!();
-    }
+  void serve(message).catch(async (error) => {
     process.exitCode = 1;
+    await sendReply({ error: errorText(error) }).catch(() => undefined);
   });
 });
