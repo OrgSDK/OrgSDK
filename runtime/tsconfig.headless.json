@@ -1,0 +1,11 @@
+{
+  "extends": "./tsconfig.json",
+  "include": [
+    "src/headless/**/*.ts",
+    "src/isolated-worker.ts",
+    "src/local-plugin-worker.ts",
+    "src/session-browser-worker.ts",
+    "src/sessions/worker-guard.ts",
+    "src/sessions/worker.ts"
+  ]
+}

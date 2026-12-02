@@ -1,5 +1,6 @@
 import { withProjectDirectory } from "../../runtime/src/project-files";
 import { readProjectText } from "./project-text";
+import { localExecution } from "./package-requirements";
 import { randomUUID } from "node:crypto";
 import { readdir, rename, rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
@@ -35,13 +36,15 @@ export async function searchPackages(query: string, limit?: number) {
     input.limit,
   );
   const releases = matches.length ? await catalogEntries() : [];
-  return matches.map(({ listing, reason }) =>
-    libraryResult(
-      listing,
-      reason,
-      releases.find((release) => release.slug === listing.slug),
-    ),
-  );
+  return matches.map(({ listing, reason }) => {
+    const release = releases.find(
+      (candidate) => candidate.slug === listing.slug,
+    );
+    return {
+      ...libraryResult(listing, reason, release),
+      local_execution: release ? localExecution(release) : null,
+    };
+  });
 }
 
 const pinsDirectory = "orgsdk/packages";
@@ -183,6 +186,7 @@ export async function packageDocs(
     digest: pin.digest,
     namespace: pluginNamespace(slug),
     documentation: pin.documentation,
+    local_execution: localExecution(pin),
     tools: pin.tools,
     auth: pin.auth,
     configuration_schema: pin.configuration_schema,

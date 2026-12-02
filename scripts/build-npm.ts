@@ -1,65 +1,47 @@
-import { execFileSync } from "node:child_process";
-import { cp, mkdir, rm } from "node:fs/promises";
+import { cp, rm } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
-import process from "node:process";
-import { build } from "esbuild";
+import { build, type BuildOptions } from "esbuild";
 import { writeThirdPartyNotices } from "./third-party-notices";
 
 const root = fileURLToPath(new URL("../", import.meta.url));
 process.chdir(root);
-const npm = process.platform === "win32" ? "npm.cmd" : "npm";
-execFileSync(npm, ["--prefix", "frontend", "run", "build:installation"], {
-  stdio: "inherit",
-});
-execFileSync(npm, ["--prefix", "runtime", "run", "build"], {
-  stdio: "inherit",
-});
-await rm("dist/launcher", { recursive: true, force: true });
-await rm("dist/server", { recursive: true, force: true });
-await rm("dist/runtime", { recursive: true, force: true });
-await mkdir("dist/server", { recursive: true });
-await build({
-  entryPoints: ["server/index.ts"],
-  outdir: "dist/server",
+const options: BuildOptions = {
   bundle: true,
   platform: "node",
   target: "node22.22",
   format: "esm",
   splitting: true,
   packages: "external",
-  external: ["bun:*"],
-});
+};
+// These directories belong to the package build. Remove stale chunks when rebuilding.
+for (const directory of ["dist/launcher", "dist/runtime"]) {
+  await rm(directory, { recursive: true, force: true });
+}
 await build({
-  entryPoints: { updates: "scripts/installation-updater.ts" },
-  outdir: "dist/launcher",
-  splitting: true,
-  bundle: true,
-  platform: "node",
-  target: "node22.22",
-  format: "esm",
-  packages: "external",
-});
-await build({
+  ...options,
   entryPoints: {
     headless: "server/headless/cli.ts",
     "project-cli": "server/headless/project-cli.ts",
   },
   outdir: "dist/launcher",
-  bundle: true,
-  platform: "node",
-  target: "node22.22",
-  format: "esm",
-  packages: "external",
 });
-await cp("frontend/dist/installation/out", "dist/server/out", {
-  recursive: true,
+// Each process is started by file URL. Keep all entries and their shared chunks
+// in one directory so sibling worker URLs resolve in the installed package.
+await build({
+  ...options,
+  entryPoints: {
+    index: "runtime/src/headless/index.ts",
+    owner: "runtime/src/headless/owner.ts",
+    "worker-guard": "runtime/src/sessions/worker-guard.ts",
+    worker: "runtime/src/sessions/worker.ts",
+    "isolated-worker": "runtime/src/isolated-worker.ts",
+    "local-plugin-worker": "runtime/src/local-plugin-worker.ts",
+    "session-browser-worker": "runtime/src/session-browser-worker.ts",
+  },
+  outdir: "dist/runtime",
 });
-await cp("server/db/migrations", "dist/server/migrations", { recursive: true });
-await cp("runtime/dist", "dist/runtime", { recursive: true });
-for (const filename of ["LICENSE", "PROVENANCE.md", "README.md"]) {
-  await cp(`runtime/${filename}`, `dist/runtime/${filename}`);
-}
+await cp("runtime/PROVENANCE.md", "dist/runtime/PROVENANCE.md");
 await writeThirdPartyNotices();
 console.log(
-  "Built npm distribution: platform, frontend, migrations and Node.js executor.",
+  "Built the project CLI, stdio MCP tools and local execution workers.",
 );

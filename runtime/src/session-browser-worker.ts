@@ -1,8 +1,7 @@
 import { createInterface } from "node:readline";
 import { z } from "zod";
-import { Client } from "./client";
 import { pluginSchema } from "./contract";
-import { loadPlugin } from "./plugins";
+import { loadLocalPlugin } from "./plugins";
 import { jsonValue } from "./sessions/values";
 
 const lines = createInterface({ input: process.stdin });
@@ -19,11 +18,7 @@ const { plugin, agentId } = z
   })
   .parse(JSON.parse(z.string().parse(init.value)));
 // This credential-free instance receives no run or registration token.
-const functions = await loadPlugin(
-  plugin,
-  new Client(process.env.ORGSDK_SERVER_URL!, ""),
-  agentId,
-);
+const functions = await loadLocalPlugin(plugin, agentId);
 const calls = new Map(functions.map((fn) => [fn.name, fn]));
 const request = z.object({
   id: z.uuid(),

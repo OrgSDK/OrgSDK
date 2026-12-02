@@ -2,13 +2,9 @@ import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { z } from "zod";
 
 const packages = [
-  "node_modules/@modelcontextprotocol/client",
   "node_modules/@modelcontextprotocol/core",
   "node_modules/@modelcontextprotocol/server",
-  "frontend/node_modules/eventsource",
-  "frontend/node_modules/eventsource-parser",
-  "frontend/node_modules/monaco-editor",
-  "frontend/node_modules/zod",
+  "node_modules/zod",
 ];
 const packageSchema = z.object({ name: z.string(), version: z.string() });
 
