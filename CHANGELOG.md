@@ -1,5 +1,11 @@
 # Changelog
 
+## 2.9.0
+
+### Added
+
+- Use the CLI to discover packages, run TypeScript in local sessions and replay tested, versioned actions from a project directory.
+
 ## 2.8.1
 
 ### Changed

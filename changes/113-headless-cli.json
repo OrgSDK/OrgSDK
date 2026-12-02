@@ -1,5 +1,0 @@
-{
-  "type": "minor",
-  "category": "added",
-  "summary": "Use the CLI to discover packages, run TypeScript in local sessions and replay tested, versioned actions from a project directory."
-}
