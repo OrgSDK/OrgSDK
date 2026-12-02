@@ -1,5 +1,13 @@
 # Changelog
 
+## 3.0.0
+
+### Changed
+
+- Running `orgsdk` prints project setup steps and exits. Open a repository in your harness and connect with `orgsdk mcp --stdio`. A tested action saved there can be inspected and replayed from the CLI or another harness. [First project and clone replay](docs/headless.md)
+- The default npm package ships the project CLI, MCP tools and local workers. Its build no longer needs Studio, installation pages, database migrations or executor registration. The executor remains a separate npm package. [Build and dependency inventory](docs/npm-distribution.md)
+- **Existing installations:** keep the exact release and executable your service uses. In Studio 2.10.0, decline the 3.x installation update. Install the project CLI under a separate prefix to try it on the same host. [Pin the installation and transfer an eligible action](docs/installation-2.10.md)
+
 ## 2.10.0
 
 ### Added
