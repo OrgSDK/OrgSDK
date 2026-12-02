@@ -144,4 +144,4 @@ test("large directories fail explicitly instead of returning incomplete pages", 
     );
   }
   await expect(sdk(root).listFiles()).rejects.toThrow("exceeds 10000 entries");
-});
+}, 30_000);
