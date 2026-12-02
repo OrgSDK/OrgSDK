@@ -5,6 +5,11 @@ import { packageSchema } from "./packages";
 const fields = z.record(z.string(), z.json());
 const codeSchema = z.object({
   source: z.string(),
+  cellId: z.uuid().optional(),
+  generation: z.int().positive().optional(),
+  expectedSequence: z.int().nonnegative().optional(),
+  after: z.int().nonnegative().optional(),
+  actionVersionId: z.string().max(256).optional(),
   inputs: fields.optional(),
   executionSource: z.string().optional(),
   outputSchema: fields.optional(),
@@ -19,6 +24,7 @@ export const startSchema = z.object({
 
 export const commandSchema = z.discriminatedUnion("operation", [
   z.object({ operation: z.literal("inspect") }),
+  z.object({ operation: z.literal("cancel"), cellId: z.uuid() }),
   z.object({ operation: z.literal("close") }),
   codeSchema.extend({
     operation: z.literal("execute"),

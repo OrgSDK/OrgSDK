@@ -5,6 +5,8 @@ import { join, resolve } from "node:path";
 export const help = `Usage: orgsdk [command] [options]
 
 Commands:
+  mcp --stdio               Connect a harness to this project over standard I/O
+  tool list|call            Inspect or call the same project tools from a shell
   package                   Find packages, pin versions or read their documentation
   run                       Execute TypeScript once or in a named session
   session                   Open, inspect or close a named execution session

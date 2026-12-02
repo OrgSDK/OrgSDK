@@ -7,6 +7,7 @@
         "bin/*.mjs",
         "server/tests/*.test.ts",
         "server/headless/cli.ts",
+        "server/headless/project-cli.ts",
         "server/headless/*.test.ts",
         "e2e/*.ts",
         "server/tests/platform-contract-probe.ts",
