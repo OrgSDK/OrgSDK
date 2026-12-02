@@ -88,6 +88,27 @@ async function walk(
   }
 }
 
+/** Anchor reads and writes in an existing project and refuse symlinked descendants. */
+export async function withProjectDirectory<T>(
+  root: string,
+  relative: string,
+  create: boolean,
+  operation: (directory: string) => Promise<T>,
+): Promise<T> {
+  const segments = parts(relative);
+  const project = await open(root, directoryFlags);
+  try {
+    const target = await walk(project, segments, create, new AbortController().signal);
+    try {
+      return await operation(fdPath(target));
+    } finally {
+      await target.close();
+    }
+  } finally {
+    await project.close();
+  }
+}
+
 async function workspace(
   root: string,
   signal: AbortSignal,

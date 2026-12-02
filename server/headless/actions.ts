@@ -1,5 +1,6 @@
 import { readFile } from "node:fs/promises";
 import { dirname, resolve } from "node:path";
+import type { HeadlessCode } from "../../runtime/src/headless/contracts";
 import { actionBody } from "../../runtime/src/action-execution";
 import { loadHeadlessRuntime } from "./runtime";
 import { jsonValue, sourceText, validateContract } from "../shared/contracts";
@@ -13,7 +14,7 @@ import {
   type ActionContent,
 } from "./actions-store";
 import { testContent } from "./actions-test";
-import { readPackagePins } from "./packages";
+import { readPackagePins, type PackagePin } from "./packages";
 
 export const inspectAction = readVersion;
 
@@ -24,11 +25,22 @@ export async function saveAction(project: string, definitionPath: string) {
   const source = sourceText(
     await readFile(resolve(dirname(definitionPath), definition.source), "utf8"),
   );
+  return saveActionSource(project, { ...definition, source });
+}
+
+export async function saveActionSource(
+  project: string,
+  input: unknown,
+  pins?: PackagePin[],
+  promotion?: ActionContent["promotion"],
+) {
+  const definition = definitionSchema.parse(input);
   const content: ActionContent = {
     ...definition,
     format: 1,
-    source,
-    packages: await readPackagePins(project),
+    source: sourceText(definition.source),
+    ...(promotion && { promotion }),
+    packages: pins ?? (await readPackagePins(project)),
     cases: normalizedCases(definition),
   };
   const tests = await testContent(content);
@@ -82,6 +94,10 @@ export async function runAction(
   reference: string,
   inputs: unknown,
   session?: string,
+  controls?: Pick<
+    HeadlessCode,
+    "cellId" | "generation" | "expectedSequence" | "after"
+  >,
 ) {
   const version = await readVersion(project, reference);
   const parameters = jsonValue(inputs, "Inputs");
@@ -97,13 +113,15 @@ export async function runAction(
   const { executeCode } = await loadHeadlessRuntime();
   const reply = await executeCode(project, {
     source: version.source,
+    actionVersionId: `${reference}:${version.digest}`,
     executionSource: `return await (async () => {\n${actionBody(version.source, version.execution)}\n})();`,
     inputs: parameters,
     outputSchema: version.output_schema,
     packages: version.packages,
-    ...(session ? { session } : {}),
+    ...(session ? { session, ...controls } : {}),
   });
   return {
+    id: reply.cell.runId,
     reference,
     digest: version.digest,
     passed: reply.cell.status === "succeeded",

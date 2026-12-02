@@ -20,7 +20,7 @@ const mockSchema = z
     (mock) => Object.hasOwn(mock, "result") !== Object.hasOwn(mock, "error"),
     "Supply a result or error.",
   );
-const casesSchema = z
+export const casesSchema = z
   .array(
     z.strictObject({
       name: z.string().trim().min(1).max(200),
