@@ -10,6 +10,8 @@ export interface SessionManagerOptions {
   workspaceVolume?: { name: string; subpath: string };
   functions?: SessionFunction[];
   onGenerationEnd?: () => Promise<void>;
+  /** Local named sessions can explicitly retain their environment until closed. */
+  keepAliveUntilClose?: boolean;
   idleTimeoutMs?: number;
   cellTimeoutMs?: number;
   startTimeoutMs?: number;

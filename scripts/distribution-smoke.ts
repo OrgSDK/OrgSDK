@@ -1,3 +1,4 @@
+import { verifyPackagedHeadless } from "./distribution-headless";
 import { verifyStudioDistribution } from "./verify-studio-distribution";
 import { verifyPackagedMcp } from "./distribution-mcp.ts";
 import { verifyThirdPartyNotices } from "./verify-third-party-notices";
@@ -88,6 +89,7 @@ try {
   console.log(
     `Installed ${manifest.name}@${manifest.version} from ${packageSpec}`,
   );
+  await verifyPackagedHeadless(cli, directory, minimalEnv);
   const port = await availablePort();
   installation = await startInstallation(cli, directory, port, runtimePath);
   assert.equal(

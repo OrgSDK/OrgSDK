@@ -151,7 +151,11 @@ export class SessionRuntime {
 
   private armIdle(): void {
     clearTimeout(this.idle);
-    if (isTerminal(this.history.status)) return;
+    if (
+      this.services.options.keepAliveUntilClose ||
+      isTerminal(this.history.status)
+    )
+      return;
     this.idle = setTimeout(() => {
       void this.finish("expired", "Session idle timeout").catch(
         () => undefined,

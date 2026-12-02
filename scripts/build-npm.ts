@@ -39,6 +39,15 @@ await build({
   format: "esm",
   packages: "external",
 });
+await build({
+  entryPoints: { headless: "server/headless/cli.ts" },
+  outdir: "dist/launcher",
+  bundle: true,
+  platform: "node",
+  target: "node22.22",
+  format: "esm",
+  packages: "external",
+});
 await cp("frontend/dist/installation/out", "dist/server/out", {
   recursive: true,
 });

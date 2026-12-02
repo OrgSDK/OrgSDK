@@ -2,6 +2,17 @@
 
 OrgSDK gives external AI clients persistent projects for executing code and building tested, reusable actions. The application combines a static Next.js interface with a Node.js or Bun API, tRPC, and a Drizzle-managed SQLite store. Executors are independent HTTP clients; they do not access the application database.
 
+## Use OrgSDK from a shell
+
+With `@orgsdk/cli` installed on Linux, run this in a project directory. It returns matching browser packages and their published versions.
+
+```sh
+# Find packages that can inspect a development app and capture a screenshot.
+orgsdk package search "browser smoke test"
+```
+
+Keep a page open across commands, save the steps worth repeating, and call the tested version from another shell. [Headless CLI guide](docs/headless.md)
+
 ## Install from npm
 
 On Linux with Node.js 22.22.0 or newer, install the platform package and start it:

@@ -11,8 +11,25 @@ import {
 import { help, installationDirectory, parseArguments } from "./options.mjs";
 import { supervise } from "./supervision.mjs";
 
+function requireSupportedHost() {
+  const [major, minor] = process.versions.node.split(".").map(Number);
+  if (major < 22 || (major === 22 && minor < 22)) {
+    throw new Error("OrgSDK requires Node.js 22.22.0 or newer.");
+  }
+  if (process.platform !== "linux") {
+    throw new Error(
+      "OrgSDK currently supports Linux; executor file isolation requires /proc.",
+    );
+  }
+}
+
 async function main() {
   const args = process.argv.slice(2);
+  if (["package", "run", "session", "action"].includes(args[0])) {
+    requireSupportedHost();
+    const { headless } = await import("../dist/launcher/headless.js");
+    return headless(args);
+  }
   const manifest = JSON.parse(
     await readFile(new URL("../package.json", import.meta.url), "utf8"),
   );
@@ -38,15 +55,7 @@ async function main() {
     console.log(manifest.version);
     return 0;
   }
-  const [major, minor] = process.versions.node.split(".").map(Number);
-  if (major < 22 || (major === 22 && minor < 22)) {
-    throw new Error("OrgSDK requires Node.js 22.22.0 or newer.");
-  }
-  if (process.platform !== "linux") {
-    throw new Error(
-      "OrgSDK currently supports Linux; executor file isolation requires /proc.",
-    );
-  }
+  requireSupportedHost();
   const server = fileURLToPath(
     new URL("../dist/server/index.js", import.meta.url),
   );
