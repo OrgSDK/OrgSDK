@@ -1,4 +1,5 @@
 import { execFile } from "node:child_process";
+import { rmSync } from "node:fs";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -55,6 +56,7 @@ export async function testContent(content: ActionContent) {
           maxBuffer: 1_000_000,
         },
         (error, out, stderr) => {
+          process.off("exit", stopWorker);
           if (error) {
             reject(
               new Error(
@@ -66,6 +68,11 @@ export async function testContent(content: ActionContent) {
           resolve(out);
         },
       );
+      const stopWorker = () => {
+        child.kill("SIGKILL");
+        rmSync(scratch, { recursive: true, force: true });
+      };
+      process.once("exit", stopWorker);
       child.stdin?.on("error", () => {});
       child.stdin?.end(input);
     });
