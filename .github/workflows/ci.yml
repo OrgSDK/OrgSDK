@@ -11,7 +11,7 @@ concurrency:
   cancel-in-progress: true
 jobs:
   source:
-    name: Source quality, unit and integration tests
+    name: Project CLI, sessions and actions
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -22,74 +22,44 @@ jobs:
         with:
           node-version: "22.22.0"
           cache: npm
-          cache-dependency-path: |
-            package-lock.json
-            frontend/package-lock.json
-            runtime/package-lock.json
       - uses: oven-sh/setup-bun@v2
         with:
           bun-version: "1.4.0"
       - run: npm run setup
       - run: npm run check
-      - run: npm run test:dev
 
   runtime:
-    name: Runtime (${{ matrix.label }})
+    name: Installed project CLI (${{ matrix.label }})
     runs-on: ubuntu-latest
     timeout-minutes: 15
     strategy:
       fail-fast: false
       matrix:
         include:
-          - label: Node.js 22.22.0
-            runtime: node
-            node-version: "22.22.0"
-            cli-test: node --test bin/*.test.mjs
-            distribution-test: test:distribution
+          - label: Node 22.22.0
+            node: "22.22.0"
+            smoke: test:distribution
             upload: true
-          - label: Node.js 24
-            runtime: node
-            node-version: "24"
-            cli-test: node --test bin/*.test.mjs
-            distribution-test: test:distribution
-            upload: false
+          - label: Node 24
+            node: "24"
+            smoke: test:distribution
           - label: Bun 1.4.0
-            runtime: bun
-            node-version: "22.22.0"
-            cli-test: bun test bin/*.test.mjs
-            distribution-test: test:distribution:bun
-            upload: false
-    env:
-      ORGSDK_TEST_RUNTIME: ${{ matrix.runtime }}
-      ORGSDK_E2E_RUNTIME: ${{ matrix.runtime }}
-      ORGSDK_E2E_ENTRY: dist/server/index.js
+            node: "22.22.0"
+            smoke: test:distribution:bun
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
-          node-version: ${{ matrix.node-version }}
+          node-version: ${{ matrix.node }}
           cache: npm
-          cache-dependency-path: |
-            package-lock.json
-            frontend/package-lock.json
-            runtime/package-lock.json
       - uses: oven-sh/setup-bun@v2
+        if: matrix.smoke == 'test:distribution:bun'
         with:
           bun-version: "1.4.0"
       - run: npm run setup
-      - name: Shared server contract in the selected runtime
-        run: bun test server/tests/platform-contract.int.test.ts
-      - name: CLI tests in the selected runtime
-        run: ${{ matrix.cli-test }}
-      - run: npm run build:npm
+      - run: npm run build
       - run: npm pack --ignore-scripts
-      - name: Installed platform and runner in the selected runtime
-        run: npm run ${{ matrix.distribution-test }} -- ./orgsdk-cli-*.tgz
-      - name: Installed executor contract in the selected runtime
-        run: npm --prefix runtime run smoke:${{ matrix.runtime }}
-      - run: bunx playwright install --with-deps chromium
-      - name: Browser suite with platform and workers in the selected runtime
-        run: npm run e2e
+      - run: npm run ${{ matrix.smoke }} -- ./orgsdk-cli-*.tgz
       - uses: actions/upload-artifact@v4
         if: matrix.upload
         with:
@@ -97,8 +67,8 @@ jobs:
           path: orgsdk-cli-*.tgz
           if-no-files-found: error
 
-  standalone:
-    name: Bun standalone executable
+  executor:
+    name: Separately distributed executor
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -107,31 +77,35 @@ jobs:
         with:
           node-version: "22.22.0"
           cache: npm
-          cache-dependency-path: |
-            package-lock.json
-            frontend/package-lock.json
-            runtime/package-lock.json
+          cache-dependency-path: runtime/package-lock.json
       - uses: oven-sh/setup-bun@v2
         with:
           bun-version: "1.4.0"
-      - run: npm run setup
-      - run: bunx playwright install --with-deps chromium
-      - run: npm run build
-      - run: ORGSDK_TEST_BINARY=dist/orgsdk bun test server/tests/database-history.int.test.ts
-      - run: ORGSDK_E2E_BINARY=dist/orgsdk npm run e2e
-      - run: npm run smoke:binary
+      - run: npm --prefix runtime ci
+      - run: npm --prefix runtime run typecheck
+      - name: External executor and plugin packaging
+        working-directory: runtime
+        run: bun test src/mcp src/package-plugin.int.test.ts src/runner.int.test.ts src/client.int.test.ts src/worker.int.test.ts src/code.int.test.ts src/session-job.int.test.ts src/project-data.test.ts
+      - run: npm pack --pack-destination .. --json
+        working-directory: runtime
+      - run: npm --prefix runtime run smoke:node -- "$PWD"/orgsdk-executor-*.tgz
+      - uses: actions/upload-artifact@v4
+        with:
+          name: orgsdk-executor-candidate
+          path: orgsdk-executor-*.tgz
+          if-no-files-found: error
 
   check:
     if: always()
-    needs: [source, runtime, standalone]
+    needs: [source, runtime, executor]
     runs-on: ubuntu-latest
     steps:
-      - name: Require every quality and runtime job to pass
+      - name: Require source and published package checks
         env:
           SOURCE_RESULT: ${{ needs.source.result }}
           RUNTIME_RESULT: ${{ needs.runtime.result }}
-          STANDALONE_RESULT: ${{ needs.standalone.result }}
+          EXECUTOR_RESULT: ${{ needs.executor.result }}
         run: |
           test "$SOURCE_RESULT" = success
           test "$RUNTIME_RESULT" = success
-          test "$STANDALONE_RESULT" = success
+          test "$EXECUTOR_RESULT" = success

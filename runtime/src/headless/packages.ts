@@ -59,6 +59,7 @@ export function localPackages(
     hostWorkspaceDirectory: workspace,
     agentId: crypto.randomUUID(),
     mode: "host" as const,
+    localPlugin: true,
     // The existing worker protocol needs a base URL. Credential-free external packages
     // make no platform calls; deliberately provide no reachable authority.
     base: "https://orgsdk.invalid",
@@ -80,7 +81,7 @@ export function localPackages(
             tool.requiredCredentials.length)
         ) {
           throw new Error(
-            "This package function requires a configured platform project for credentials or approval.",
+            "This function requires installation-managed credentials or approval and cannot run in a local project.",
           );
         }
         if (args.length > 1)

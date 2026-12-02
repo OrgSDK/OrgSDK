@@ -17,11 +17,20 @@
     "isolatedModules": true
   },
   "include": [
-    "server/**/*.ts",
-    "scripts/*.ts",
-    "e2e/**/*.ts",
-    "playwright.config.ts",
-    "drizzle.config.ts"
+    "server/headless/**/*.ts",
+    "scripts/build-npm.ts",
+    "scripts/distribution-headless.ts",
+    "scripts/distribution-project-mcp.ts",
+    "scripts/distribution-package.ts",
+    "scripts/distribution-smoke.ts",
+    "scripts/headless-processes.ts",
+    "scripts/npm-release.ts",
+    "scripts/release.ts",
+    "scripts/release-notes.ts",
+    "scripts/release.test.ts",
+    "scripts/test.ts",
+    "scripts/third-party-notices.ts",
+    "scripts/verify-third-party-notices.ts"
   ],
   "exclude": ["node_modules", "frontend", "runtime"]
 }

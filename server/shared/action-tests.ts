@@ -1,6 +1,5 @@
 import { z } from "zod";
 import type { JsonObject } from "../db/types";
-import type { actionVersions } from "../db/schema";
 import { ServiceError } from "./errors";
 import { validateContract } from "./contracts";
 
@@ -34,10 +33,7 @@ export const casesSchema = z
   .max(50);
 
 export function validateCases(
-  version: Pick<
-    typeof actionVersions.$inferSelect,
-    "inputSchema" | "outputSchema"
-  >,
+  version: { inputSchema: JsonObject; outputSchema: JsonObject },
   value: unknown,
 ) {
   const parsed = casesSchema.safeParse(value);

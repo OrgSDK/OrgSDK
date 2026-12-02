@@ -1,165 +1,92 @@
 #!/usr/bin/env node
-import { existsSync } from "node:fs";
 import { readFile } from "node:fs/promises";
-import { join } from "node:path";
 import process from "node:process";
-import { fileURLToPath, pathToFileURL } from "node:url";
-import {
-  bootstrapToken,
-  requireDockerConfiguration,
-} from "./configuration.mjs";
-import { help, installationDirectory, parseArguments } from "./options.mjs";
-import { supervise } from "./supervision.mjs";
 
-function requireSupportedHost() {
-  const [major, minor] = process.versions.node.split(".").map(Number);
-  if (major < 22 || (major === 22 && minor < 22)) {
-    throw new Error("OrgSDK requires Node.js 22.22.0 or newer.");
-  }
-  if (process.platform !== "linux") {
-    throw new Error(
-      "OrgSDK currently supports Linux; executor file isolation requires /proc.",
-    );
-  }
-}
+const help = `Use OrgSDK in your project
 
-async function main() {
-  const args = process.argv.slice(2);
-  if (["mcp", "tool"].includes(args[0])) {
-    requireSupportedHost();
-    const { projectCli } = await import("../dist/launcher/project-cli.js");
-    return projectCli(args);
-  }
-  if (["package", "run", "session", "action"].includes(args[0])) {
-    requireSupportedHost();
-    const { headless } = await import("../dist/launcher/headless.js");
-    return headless(args);
-  }
-  const manifest = JSON.parse(
-    await readFile(new URL("../package.json", import.meta.url), "utf8"),
-  );
-  const data = installationDirectory(args);
-  const launcher = new URL("../dist/launcher/updates.js", import.meta.url);
-  const updates = existsSync(launcher)
-    ? await import(launcher.href)
-    : undefined;
-  const cli = fileURLToPath(import.meta.url);
-  if (updates && cli.endsWith("/node_modules/@orgsdk/cli/bin/orgsdk.mjs")) {
-    const selected = await updates.selectedCli(data, manifest.version);
-    if (selected) {
-      await import(pathToFileURL(selected).href);
-      return process.exitCode ?? 0;
-    }
-  }
-  const options = parseArguments(args);
-  if (options.command === "help") {
+Open your repository in your agent harness. Configure its stdio MCP server
+with command "orgsdk" and arguments ["mcp", "--stdio"]. If your harness
+launches elsewhere, append "--project", "/absolute/path/to/your/repository".
+
+Ask your agent to call list_projects. Its root should match this repository.
+From this directory you can check the same result with:
+  orgsdk tool call list_projects
+
+Commands:
+  mcp --stdio               Connect a harness to this repository
+  tool list|call            Inspect or call its project tools
+  package                   Discover packages, pin versions and read their docs
+  run                       Execute TypeScript once or in a named session
+  session                   Open, inspect or close a persistent session
+  action                    Save, test, find or run a versioned action
+
+Use orgsdk COMMAND --help for arguments, or orgsdk --version for the version.
+Project code runs with your Linux user's privileges. Use trusted code and clients.`;
+
+const previousCommands = new Set([
+  "start",
+  "server",
+  "executor",
+  "migrate",
+  "healthcheck",
+  "backup",
+  "restore",
+  "reset-password",
+  "--data",
+  "--port",
+  "--host",
+  "--mode",
+]);
+const transition =
+  "https://github.com/OrgSDK/OrgSDK/blob/main/docs/installation-2.10.md";
+
+async function main(args) {
+  const [command] = args;
+  if (
+    !args.length ||
+    (args.length === 1 && ["--help", "-h"].includes(command))
+  ) {
     console.log(help);
     return 0;
   }
-  if (options.command === "version") {
+  if (args.length === 1 && ["--version", "-v"].includes(command)) {
+    const manifest = JSON.parse(
+      await readFile(new URL("../package.json", import.meta.url), "utf8"),
+    );
     console.log(manifest.version);
     return 0;
   }
-  requireSupportedHost();
-  const server = fileURLToPath(
-    new URL("../dist/server/index.js", import.meta.url),
-  );
-  const executor = fileURLToPath(
-    new URL("../dist/runtime/cli.js", import.meta.url),
-  );
-  const entry = options.command === "executor" ? executor : server;
+  if (previousCommands.has(command)) {
+    console.error(
+      `For installation commands, use your existing release. See the OrgSDK 2.10 installation and transition guide: ${transition}`,
+    );
+    return 2;
+  }
+  const [major, minor] = process.versions.node.split(".").map(Number);
   if (
-    !existsSync(entry) ||
-    (options.command === "start" && !existsSync(executor))
+    major < 22 ||
+    (major === 22 && minor < 22) ||
+    process.platform !== "linux"
   ) {
-    throw new Error(
-      "Package distribution is missing. In a source checkout, run npm run build:npm.",
-    );
+    throw new Error("OrgSDK requires Linux and Node.js 22.22.0 or newer.");
   }
-  const env = { ...process.env, ORGSDK_DATA_DIR: options.data };
-  if (options.command === "executor") {
-    env.EXECUTOR_DATA_DIR ||= join(options.data, "executor");
-    return supervise({ server: executor, serverArgs: options.args, env });
+  if (command === "mcp" || command === "tool") {
+    const { projectCli } = await import("../dist/launcher/project-cli.js");
+    return projectCli(args);
   }
-  env.HOST = options.host;
-  if (options.port) {
-    env.PORT = options.port;
-  } else {
-    delete env.PORT;
+  if (["package", "run", "session", "action"].includes(command)) {
+    const { headless } = await import("../dist/launcher/headless.js");
+    return headless(args);
   }
-  if (options.command !== "start") {
-    return supervise({
-      server,
-      serverArgs: [options.command, ...options.args],
-      env,
-    });
-  }
-  if (options.mode === "docker") {
-    requireDockerConfiguration(env);
-  }
-  env.LOCAL_EXECUTOR_BOOTSTRAP_TOKEN = await bootstrapToken(options.data);
-  env.EXECUTOR_DATA_DIR ||= join(options.data, "executor");
-  if (options.mode === "host") {
-    console.log(
-      "Local executor: project code runs with your current user's host privileges. Use trusted code and clients only.",
-    );
-  }
-  console.log(`Installation data: ${options.data}`);
-  const manager = await updates?.updateManager(
-    data,
-    options.host,
-    env.EXECUTOR_DATA_DIR,
-    options.mode,
-    cli,
-  );
-  env.ORGSDK_MANAGED_UPDATES = manager ? "1" : "";
-  for (;;) {
-    let target;
-    const status = await supervise({
-      server,
-      executor,
-      executorArgs: ["manage", "--mode", options.mode],
-      env,
-      onUpdate: manager
-        ? (version, port) => {
-            target = version;
-            env.PORT = String(port);
-          }
-        : undefined,
-    });
-    if (!target || status !== 0) {
-      return status;
-    }
-    let selected;
-    try {
-      selected = await updates.installSelectedRelease(
-        manager,
-        data,
-        server,
-        manifest.version,
-        target,
-      );
-    } catch (error) {
-      console.error(
-        "Update failed. Restarting the current release.",
-        error.message,
-      );
-      env.ORGSDK_FAILED_UPDATE = target;
-      continue;
-    }
-    process.env.PORT = env.PORT;
-    delete process.env.ORGSDK_FAILED_UPDATE;
-    console.log("Starting OrgSDK " + target);
-    await import(pathToFileURL(selected).href);
-    return process.exitCode ?? 0;
-  }
+  console.error(`Unknown command: ${command}. Use orgsdk --help.`);
+  return 2;
 }
 
 try {
-  process.exitCode = await main();
+  process.exitCode = await main(process.argv.slice(2));
 } catch (error) {
   console.error(
-    error instanceof Error ? error.message : "OrgSDK failed to start.",
+    error instanceof Error ? error.message : "OrgSDK command failed.",
   );
   process.exitCode = 1;
 }

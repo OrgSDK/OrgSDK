@@ -5,9 +5,7 @@ import { verifyExecutionPins } from "./trusted-packages";
 export async function loadHeadlessRuntime(): Promise<HeadlessRuntime> {
   const source = import.meta.url.endsWith(".ts");
   const entry = new URL(
-    source
-      ? "../../runtime/src/headless/index.ts"
-      : "../runtime/headless/index.js",
+    source ? "../../runtime/src/headless/index.ts" : "../runtime/index.js",
     import.meta.url,
   );
   const runtime = (await import(entry.href)) as HeadlessRuntime;

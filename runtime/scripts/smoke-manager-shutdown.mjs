@@ -116,8 +116,18 @@ export async function verifyManagerShutdown(packageDirectory, runtimeLabel) {
       manager.once("error", reject);
       manager.once("close", resolve);
     });
-    const deadline = Date.now() + 15_000;
-    while (!blockedBootstrap && Date.now() < deadline) await sleep(20);
+    // Bootstrap polling and the two claimed jobs run independently. Observing
+    // the blocked poll alone does not mean either job has started its work.
+    const deadline = Date.now() + 30_000;
+    const marker = join(agent, "workspace/started");
+    let started;
+    while (Date.now() < deadline) {
+      started = await readFile(marker, "utf8").catch((error) => {
+        if (error.code !== "ENOENT") throw error;
+      });
+      if (blockedBootstrap && typeof helperPid === "number" && started === "yes") break;
+      await sleep(50);
+    }
     assert.ok(
       blockedBootstrap,
       `Manager did not reach blocked bootstrap: ${errors}`,
@@ -135,10 +145,7 @@ export async function verifyManagerShutdown(packageDirectory, runtimeLabel) {
       ["action", "code", "validate", "test", "mcp_discover", "session"],
       ["action", "code", "validate", "test", "mcp_discover"],
     ]);
-    assert.equal(
-      await readFile(join(agent, "workspace/started"), "utf8"),
-      "yes",
-    );
+    assert.equal(started, "yes", `The claimed job did not write its startup marker: ${errors}`);
     assert.equal(
       typeof helperPid,
       "number",
