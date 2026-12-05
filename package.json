@@ -23,11 +23,12 @@
     "db:migrate": "bun server/index.ts migrate",
     "db:check": "bun scripts/check-migrations.ts",
     "build:npm": "tsx scripts/build-npm.ts",
-    "test:cli": "node --test bin/*.test.mjs",
+    "test:cli": "node --test bin/*.test.mjs scripts/docker-contract.test.mjs",
     "test:distribution": "esbuild scripts/distribution-smoke.ts --bundle --platform=node --packages=external --format=esm --outfile=dist/distribution-smoke.mjs && node dist/distribution-smoke.mjs",
     "test:distribution:bun": "esbuild scripts/distribution-smoke.ts --bundle --platform=node --packages=external --format=esm --outfile=dist/distribution-smoke.mjs && bun dist/distribution-smoke.mjs",
     "prepack": "npm run build:npm",
-    "setup": "npm ci && npm --prefix frontend ci && npm --prefix runtime ci",
+    "setup": "npm run setup:platform && npm --prefix frontend ci && npm --prefix runtime ci",
+    "setup:platform": "npm ci --ignore-scripts && npm rebuild esbuild",
     "check:server": "bun run format:check && bun run lint && bun run typecheck && bun run db:check",
     "license:check": "node --input-type=module -e \"import { readFileSync } from 'node:fs'; import { strictEqual } from 'node:assert'; strictEqual(readFileSync('LICENSE', 'utf8'), readFileSync('runtime/LICENSE', 'utf8'));\"",
     "deadcode": "knip --include files,dependencies,unlisted,unresolved",
@@ -40,7 +41,8 @@
     "container:backup": "bun scripts/compose.ts backup",
     "container:restore": "bun scripts/compose.ts restore",
     "smoke:binary": "bun scripts/smoke-binary.ts",
-    "test:dev": "bun --no-env-file scripts/dev-smoke.ts"
+    "test:dev": "bun --no-env-file scripts/dev-smoke.ts",
+    "test:container": "esbuild scripts/container-smoke.ts --bundle --platform=node --packages=external --format=esm --outfile=dist/container-smoke.mjs && node dist/container-smoke.mjs"
   },
   "dependencies": {
     "@node-rs/argon2": "^2.2.2",
@@ -86,6 +88,7 @@
     "dist/server/",
     "dist/runtime/",
     "docs/npm-distribution.md",
+    "docs/docker-distribution.md",
     "runtime/README.md",
     "README.md",
     "LICENSE"

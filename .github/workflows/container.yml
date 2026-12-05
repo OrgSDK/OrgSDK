@@ -1,0 +1,69 @@
+name: Container candidate
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main, "codex/**"]
+  workflow_dispatch:
+    inputs:
+      publish:
+        description: Publish the tested image (requires container-release environment approval)
+        type: boolean
+        default: false
+      source_sha:
+        description: Exact selected main commit SHA; required for publication
+        type: string
+        default: ""
+permissions:
+  contents: read
+jobs:
+  container:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22.22.0"
+          cache: npm
+      - run: npm run setup:platform
+      - run: npm run test:cli
+      - run: docker build --pull --tag orgsdk:ci .
+      - run: npm run test:container -- orgsdk:ci
+      - name: Preserve exactly the tested image
+        if: github.event_name == 'workflow_dispatch' && inputs.publish
+        run: docker save orgsdk:ci --output orgsdk-image.tar
+      - uses: actions/upload-artifact@v4
+        if: github.event_name == 'workflow_dispatch' && inputs.publish
+        with:
+          name: tested-container
+          path: orgsdk-image.tar
+          if-no-files-found: error
+          retention-days: 3
+  publish:
+    if: github.event_name == 'workflow_dispatch' && inputs.publish && github.ref == 'refs/heads/main' && inputs.source_sha == github.sha && vars.ORGSDK_CONTAINER_PUBLICATION_ENABLED == 'true'
+    needs: container
+    runs-on: ubuntu-latest
+    environment: container-release
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: tested-container
+      - run: docker load --input orgsdk-image.tar
+      - name: Publish the tested image without rebuilding
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_ACTOR: ${{ github.actor }}
+          SOURCE_SHA: ${{ github.sha }}
+        run: |
+          printf '%s' "$GH_TOKEN" | docker login ghcr.io --username "$GH_ACTOR" --password-stdin
+          image="ghcr.io/orgsdk/orgsdk:sha-$SOURCE_SHA"
+          candidate_id=$(docker image inspect orgsdk:ci --format '{{.Id}}')
+          docker tag orgsdk:ci "$image"
+          docker push "$image"
+          docker pull "$image"
+          test "$(docker image inspect "$image" --format '{{.Id}}')" = "$candidate_id"
+          docker image inspect "$image" --format '{{json .RepoDigests}}' >> "$GITHUB_STEP_SUMMARY"

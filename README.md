@@ -51,7 +51,9 @@ repeat starts, encrypted data, database constraints and failed-upgrade rollback.
 
 ## Containers and executor
 
-`npm run container:start` builds and starts the app using Compose. By default it binds to localhost port 8080 and uses a distinct `orgsdk-bun` project and data volume. Review `compose.yaml` before changing its bindings or project name. The optional `runner` profile builds the separate executor and job images. Configure the same private `LOCAL_EXECUTOR_BOOTSTRAP_TOKEN` for the app and executor before starting that profile. The executor has Docker socket access so it can run isolated jobs; protect the host accordingly.
+`npm run container:start` builds and starts the app using Compose. By default it binds to localhost port 8080 and retains the `orgsdk-bun` project and data volume. The app now supervises the platform and separate trusted host-mode executor **inside the container**, without a Docker socket. This is not a sandbox between untrusted jobs and installation secrets. Review `compose.yaml` before changing bindings or project names. See [Docker distribution](docs/docker-distribution.md) for the exact image, data, health, setup, MCP, testing and gated release contract.
+
+The optional privileged `runner` profile remains an alternative: set `APP_COMMAND=server` to disable the app's built-in manager, and configure the same private `LOCAL_EXECUTOR_BOOTSTRAP_TOKEN` for app and supervisor before `APP_COMMAND=server docker compose --profile runner up --build -d --wait`. This separate supervisor has Docker-socket authority; never grant that socket to the app or Hermes. Existing runner-profile installations must select the server-only app command before using the revised image.
 
 ## Backup and recovery
 

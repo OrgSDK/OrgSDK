@@ -3,9 +3,11 @@ services:
   app:
     image: ${APP_IMAGE:-orgsdk-bun:local}
     build: .
+    # APP_COMMAND=server is required with the privileged runner profile.
+    command: ${APP_COMMAND:-start --mode host}
     restart: unless-stopped
     ports: ['${BIND_ADDRESS:-127.0.0.1}:${HTTP_PORT:-8080}:8080']
-    volumes: [bun-data:/var/lib/orgsdk]
+    volumes: ["bun-data:/var/lib/orgsdk"]
     environment:
       LOCAL_EXECUTOR_BOOTSTRAP_TOKEN: ${LOCAL_EXECUTOR_BOOTSTRAP_TOKEN:-}
       ORGSDK_PUBLIC_ORIGIN: ${ORGSDK_PUBLIC_ORIGIN:-}

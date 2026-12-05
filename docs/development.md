@@ -1,6 +1,6 @@
 # Local development
 
-Use Linux, Node.js 22.22+ with npm, and Bun 1.4. The native SQLite dependency also needs Python 3 and a C++ build toolchain (Debian/Ubuntu: `python3 build-essential`). Run these from the platform repository:
+Use Linux, Node.js 22.22+ with npm, and Bun 1.4. The locked SQLite package includes a prebuilt Linux binding. On Linux, `setup:platform` installs the locked dependencies and runs esbuild’s install hook explicitly. This avoids npm invoking a native rebuild for SQLite during `npm ci`. Run these from the platform repository:
 
 ```sh
 npm run setup
